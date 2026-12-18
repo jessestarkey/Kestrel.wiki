@@ -15,8 +15,8 @@ This plan sets how KESTREL's components are built, changed, hardened, protected,
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| CMP Version | 1.6 |
-| Date | 2028-08-24 |
+| CMP Version | 1.7 |
+| Date | 2028-09-11 |
 | Prepared By | Platform Team lead, with Fleet Operations for the OT and legacy sections and IT Operations for maintenance, reviewed by the Security Team |
 | Approved By | Configuration Control Board, chaired by the chief engineer |
 | Source SADD Version | 1.0 |
@@ -57,6 +57,7 @@ This plan sets how KESTREL's components are built, changed, hardened, protected,
 | 1.4 | 2028-07-18 | Platform Team lead, with the Security Team | The first annual review. Added the inventory dashboard and drift detection, the ground segment zones and conduits to Section 8, private endpoint, bot, API, and session monitoring to Section 10, and site DNS to Section 12. Denied untagged resources from Phase 2 |
 | 1.5 | 2028-08-05 | Platform Team lead, with the Security Team | Added the tag value policy to Section 1, the service restriction policy to Section 6, and outbound TLS inspection to Section 8. Extended the approved PPS baseline with drift comparison and yearly recertification |
 | 1.6 | 2028-08-24 | Platform Team lead, with the Security Team | Added decommissioning and orphan rules to Section 3, configuration monitoring to Section 4, and finding dispositions to Section 6. Added sensor placement and signature tuning to Section 11, and DNS threat defense to Section 12 |
+| 1.7 | 2028-09-11 | Platform Team lead, with the Security Team | Added the retention of alert records to Section 13 |
 
 ---
 
@@ -744,6 +745,8 @@ Security logs therefore stay searchable for 12 months and are kept for 30 in all
 
 Incident records follow the IRP's retention terms. Where the IRP or a POA&M item requires longer, the longer period governs. All telemetry also goes to the CSSP, which keeps its own copy under its service agreement.
 
+**How alert records are kept.** *Traces to DE-3.2.4.* The [platform file](https://github.com/jessestarkey/Kestrel/blob/main/infra/splunk/platform.yaml) sets the alert period, and the renderer gives Enterprise Security's notable and risk indexes, and KESTREL's alert record index, 3 years before they freeze. Each detection's findings carry the version of its rule, a hash of the rule's definition, so a record names the rule as it stood when it fired. Each night a report writes every finding an analyst dispositioned the day before to the alert record index, with the five items above. The object-locked copy takes these indexes as it takes every other. A [check](https://github.com/jessestarkey/Kestrel/blob/main/infra/splunk/check_alert_retention.py) fails if the period falls below 3 years or the logs' year, if an index freezes sooner, or if a record would lose one of the five items. The Security Team reviews the period each year with the restore test, against the IRP's terms and any POA&M item still open.
+
 ---
 
 ## 14. Maintenance
@@ -880,7 +883,7 @@ Each item below is living data that a system loads or checks, kept where its too
 
 **Circulated To:** the Platform Team, IT Operations, Fleet Operations, the Security Team, every team lead, and the CSSP.
 
-**Approval Date:** 2028-08-24.
+**Approval Date:** 2028-09-11.
 
 **Stored In:** KESTREL's Confluence, in the governance space, which only KESTREL's staff and the CSSP can read. The page's version history is the record of each revision.
 

@@ -13,8 +13,8 @@ This plan consolidates KESTREL's identity assurance levels, authentication and s
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| AMP Version | 2.11 |
-| Date | 2028-08-24 |
+| AMP Version | 2.12 |
+| Date | 2028-09-11 |
 | Prepared By | KESTREL ISSM, with the Platform Team's Tier 0 administrators and IT Operations |
 | Approved By | Configuration Control Board, chaired by the chief engineer |
 | Source SADD Version | 0.4 |
@@ -54,6 +54,7 @@ This plan consolidates KESTREL's identity assurance levels, authentication and s
 | 2.9 | 2028-07-18 | KESTREL ISSM | Added OT authentication to Section 2 and permissions management to Section 5, and rewrote the developer secrets workflow in Section 9 |
 | 2.10 | 2028-08-05 | KESTREL ISSM | Added OT device credentials and the aircraft station certificate profile to Section 3, and the custom privileged roles to Section 5 |
 | 2.11 | 2028-08-24 | KESTREL ISSM | Added exposed secret handling to Section 3, and the training platform access review to Section 6 |
+| 2.12 | 2028-09-11 | KESTREL ISSM | Added physical access convergence to Section 4, tiering violation alerts to Section 10, and the backup approval role to the role catalog |
 
 ---
 
@@ -196,7 +197,7 @@ Rotation of those certificates, of vendor gateway credentials, and of any creden
 
 ## 4. Account Lifecycle
 
-*Traces to ID-1.8.1 to ID-1.8.3, ID-3.2.1, ID-3.3.1, and ID-2.4.1.*
+*Traces to ID-1.8.1 to ID-1.8.3, ID-1.10.1, ID-3.2.1, ID-3.3.1, and ID-2.4.1.*
 
 **Dormancy.** An account with no sign-in for 35 days is disabled, and one dormant for 90 days is removed. Splunk computes dormancy daily from Active Directory and Entra ID sign-ins, including sign-ins at the stations, and an Ansible Automation Platform job disables or removes the account in Active Directory, which synchronizes to Entra ID. Break-glass accounts are excluded, since they sign in only at their quarterly tests. Privileged role eligibility lapses after 35 days without an activation.
 
@@ -221,6 +222,8 @@ No code or configuration holds a service account's password. A [check](https://g
 **Non-person entity inventory.** Workload identities, AI agents, and service accounts share one inventory, [`workloads.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/identity/workloads.yaml), with each entry's owning team and purpose. Agents and service accounts join it as their own kinds when ID-3.3 and ID-3.2 build them. Recertification under ID-3.2.6 reviews every entry, and disables any non-person account the inventory does not hold.
 
 **Baseline access.** A new identity receives only the right to sign in and to reach the training and rules of behavior pages. Everything else comes from a role in Section 5, after training and the rules of behavior acknowledgment are complete. Each platform's defaults are narrowed to match, and [`non-privileged.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/identity/non-privileged.yaml) records them. In Entra ID, a member may register no application, create no security group or tenant, read no BitLocker key, and use no self-service sign-up or password reset. A member still reads the directory, since Microsoft warns that turning it off breaks the people pickers every application uses. In Active Directory, no user may join a computer to the domain. Azure grants no role by default, and GitLab takes no sign-up, allows no public project, and gives a new user no group or project of their own.
+
+**Physical access.** *Traces to ID-1.10.1.* KESTREL runs no physical access control system. The PSO runs the ones at the data center and each operating site, and the parent organization's facility runs the one at the alternate site. Each badge authorization still derives from the same identity record and role as the person's logical access. A daily job after the personnel sync builds one roster per site from the directory, under [`pacs.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/identity/pacs.yaml). A person appears when an enabled account carrying their DoD ID number holds a bundle or tier that grants an area at that site. Each row carries the DoD ID number, display name, team, and areas, and nothing else. The job attaches each roster, with its SHA-384 hash, to the standing Physical Access Roster request in the service desk. Each badge office reads it from the parent organization's managed devices through the access proxy and imports it. The badge office links each CAC to its row by the DoD ID number, and a person absent from the roster loses every area at the next import. Provisioning and removal in step with each account change, and the correlation of badge events with sign-ins, follow in Phase 3.
 
 ---
 
@@ -339,7 +342,7 @@ People hold no role that reads a vault secret, since the Key Vault role separati
 
 ## 10. Privileged Access Management
 
-*Traces to ID-1.5.1 to ID-1.5.3, ID-4.2.1 to ID-4.2.3, ID-4.3.1 to ID-4.3.4, ID-4.4.1 to ID-4.4.4, ID-4.5.1, and ID-4.5.5.*
+*Traces to ID-1.5.1 to ID-1.5.3, ID-4.2.1 to ID-4.2.4, ID-4.3.1 to ID-4.3.4, ID-4.4.1 to ID-4.4.4, ID-4.5.1, and ID-4.5.5.*
 
 **Tier model.**
 
@@ -352,6 +355,8 @@ People hold no role that reads a vault secret, since the Key Vault role separati
 Tier 0 roles may be activated only by the Platform Team's named Tier 0 administrators, for up to one hour. Activation works only from the Windows 11 privileged access workstations in the data center and at the alternate site. Tier 1 roles may be activated by each team's named administrators for that team's own systems, from the platform Azure Virtual Desktop host pool, for up to four hours. Entra Privileged Identity Management activates cloud roles, and CyberArk Privileged Access Manager brokers, vaults, and records every on-premises and fleet session. No privilege is standing.
 
 **Administrative origin and credential isolation.** Each tier's administrators hold a separate account for that tier. Conditional Access blocks a Tier 0 account's sign-in from any device but a privileged access workstation, and a Tier 1 account's from any device but the platform VDI pool. Each device must be compliant, joined the way its build joins it, and named with its build's prefix, which only the Tier 0 build process assigns. In Active Directory, an enforced authentication policy silo gives Tier 0 accounts a Kerberos ticket only on the PAWs, the Tier 0 servers, and the domain controllers, for at most four hours. Tier 0 accounts are also in Protected Users. The PAWs carry the Windows 11 STIG, no mail client or office suite, a browser limited to administrative sites, and outbound traffic limited to Tier 0 networks, the resolvers, and HTTPS.
+
+**Tiering violations.** *Traces to ID-4.2.4.* Tier 0 account names begin with `t0-` and Tier 1 account names with `t1-`, so every sign-in and logon names its tier. Splunk Enterprise Security raises four findings from those names and the devices and hosts they reach. The first is a Tier 0 sign-in from any device but a privileged access workstation, and the second a Tier 1 sign-in from any device but the platform VDI pool. The third is a Tier 0 logon at a Windows host outside Tier 0, and the fourth a lower-tier interactive logon at a Tier 0 host. Conditional Access and the silo refuse most of these logons, but a refused attempt still put the credential on the wrong device. Each finding is therefore treated as a credential exposure, whether or not the logon succeeded. The account's sessions are revoked and its credential rotated before the finding closes, and only a Tier 0 administrator rotates a Tier 0 credential. The Tier 0 hosts the detections read are generated from the inventory groups that [`privileged.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/identity/privileged.yaml) names.
 
 **Tier 0 infrastructure.** The directory, the certificate authorities, and the Entra Connect Sync servers carry identity-role settings on top of their STIG baselines, held in [`tier0.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/identity/tier0.yaml).
 
@@ -466,7 +471,7 @@ A display name reads "prefix surname, given name". The prefixes are CTR for perf
 | Group | Tier | Team | Surfaces | Activation | Roles |
 |---|---|---|---|---|---|
 | KESTREL Tier 0 Identity Administrators | Tier 0 | Tier 0 | tenant | PIM for Groups | entra: Privileged Role Administrator, entra: Privileged Authentication Administrator, entra: Conditional Access Administrator, entra: Hybrid Identity Administrator, entra: Security Administrator, entra: Application Administrator, entra: User Administrator, entra: Groups Administrator, entra: Authentication Administrator, azure: Owner, azure: User Access Administrator |
-| KESTREL Tier 0 Key Custodians | Tier 0 | Tier 0 | pki-hsm, vault | CyberArk checkout | cyberark: Safe user, cyberark: Vault Admins |
+| KESTREL Tier 0 Key Custodians | Tier 0 | Tier 0 | pki-hsm, vault, backup | CyberArk checkout | cyberark: Safe user, cyberark: Vault Admins, veeam: Veeam Security Administrator |
 | KESTREL HSM Custodians | Tier 0 | Approvers | pki-hsm | Standing | cyberark: Safe approver |
 | KESTREL PKI Officers | Tier 0 | Approvers | pki-hsm | Standing | cyberark: Safe approver |
 | KESTREL Tier 0 Backup Operators | Tier 0 | Tier 0 | backup | CyberArk checkout | cyberark: Safe user, veeam: Veeam Backup Administrator, veeam: Veeam Backup Operator, veeam: Veeam Restore Operator |
@@ -513,7 +518,6 @@ Built-in roles not adopted:
 | Azure | Security Admin | Owner, held only by the Tier 0 group, already covers Defender for Cloud settings, so a second write role is not needed |
 | AKS | Azure Kubernetes Service Cluster Admin Role | It lists the cluster's local admin credential, and every cluster has local accounts disabled |
 | Splunk | can_delete | Deleting audit records needs Configuration Control Board approval, AMP Section 10, so no standing role carries it |
-| Veeam | Veeam Security Administrator | It approves four-eyes requests, which start with RC-2.1.2 in Phase 2, and it manages every stored credential, which stays with the Backup Administrator account until then |
 | Veeam | Veeam Backup Viewer | The Security Team audits backups from Splunk, so no Tier 1 account signs in to the Tier 0 backup server |
 | Veeam | Veeam Tape Operator | KESTREL runs no tape |
 | Veeam | Incident API Operator | No tool reports malware events to Veeam's API in Phase 1 |

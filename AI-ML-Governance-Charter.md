@@ -17,8 +17,8 @@ This charter governs use cases. The AI/ML Security Plan (AISP) governs how model
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| Charter Version | 0.9 |
-| Date | 2028-08-05 |
+| Charter Version | 0.10 |
+| Date | 2028-09-11 |
 | Prepared By | PMO ISSE, with the chief engineer as board chair, the privacy officer, program legal counsel, the ML Team lead, and the intelligence mission leads |
 | Approved By | Each section's own authority, as listed under Approval |
 | Source SADD Version | 1.0 |
@@ -38,6 +38,7 @@ This charter governs use cases. The AI/ML Security Plan (AISP) governs how model
 | 0.7 | 2028-01-08 | PMO ISSE | Added Section 7 for the AI KESTREL uses in its own security work, following SABER v2.0, under decision CCB-2027-077. The Posture Report is now Section 8 |
 | 0.8 | 2028-07-18 | PMO ISSE | Linked each use case to the model versions it runs on in Section 1 |
 | 0.9 | 2028-08-05 | PMO ISSE | Added the generated security posture tables to Section 8 |
+| 0.10 | 2028-09-11 | PMO ISSE | Mapped Section 5 to the AI regulatory requirements and added the quarterly regulatory watch |
 
 ---
 
@@ -202,7 +203,7 @@ Onboard detection models only cue the operator. Agent tool scoping enforces this
 
 ## 5. AI/ML Regulatory and Framework Mapping
 
-*Traces to GV-4.5.1.*
+*Traces to GV-4.5.1, GV-4.5.2, and GV-4.5.3.*
 
 **NIST Control Mapping:** None. The SABER declines a mapping for this outcome, since its subject is the AI framework landscape rather than one control.
 
@@ -217,7 +218,9 @@ Onboard detection models only cue the operator. Agent tool scoping enforces this
 
 The basis matters. An unmet binding requirement is a finding for the POA&M. An unmet voluntary one is a choice the board records.
 
-The PMO ISSE breaks each source into testable requirements and maps each to the outcome that satisfies it. The rows join the Compliance focus area's regulatory mapping register (`CO-1.1`), not a second register here. An unmatched requirement becomes a gap with a named owner. A new or revised AI directive is assessed within a quarter of issue.
+The PMO ISSE breaks each source into testable requirements and maps each to the outcome that satisfies it. The rows join the Compliance focus area's regulatory mapping register (`CO-1.1`), not a second register here. An unmatched requirement becomes a gap with a named owner. The rows and their reverse index are on the [AI Regulatory Mapping](AI-Regulatory-Mapping) page, so a change to an outcome shows the requirements it reaches.
+
+**The watch.** The PMO ISSE watches the AI policy landscape each quarter, in the same sitting as the general regulatory watch. A new or revised AI directive is assessed within a quarter of issue. The mapping is re-run each year, and sooner when a use case becomes agentic, can affect a flight, or takes in personal data. A check fails on any use case whose scope has changed since the mapping last ran.
 
 **Permanently open gaps.** Three requirements have no technical control to map to. KESTREL records each as an owned gap instead of forcing it onto the nearest test.
 
@@ -319,7 +322,7 @@ The measures come from four sources. First, use cases and tiers come from the in
 
 **AI/ML Use Case Inventory** *(GV-4.1.1 and GV-4.1.3)*: The live inventory, held as a Jira project from Phase 1. Section 1 shows it as of this version.
 
-The requirement-to-control traceability record (`GV-4.5.2`) lives with the SCTM, not here. The model registries are summarized in Section 8, not kept here.
+The requirement-to-outcome traceability record (`GV-4.5.2`) is the AI Regulatory Mapping page. The SCTM still governs how each control is implemented. The model registries are summarized in Section 8, not kept here.
 
 ---
 

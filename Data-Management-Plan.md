@@ -15,8 +15,8 @@ This plan sets what data KESTREL holds, how each kind is labeled and protected, 
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| DMP Version | 1.5 |
-| Date | 2028-08-24 |
+| DMP Version | 1.6 |
+| Date | 2028-09-11 |
 | Prepared By | Data Team lead, with the intelligence mission leads for retention and the privacy officer for personal information |
 | Approved By | Configuration Control Board, chaired by the chief engineer |
 | Source SADD Version | 1.0 |
@@ -34,6 +34,7 @@ This plan sets what data KESTREL holds, how each kind is labeled and protected, 
 | 1.3 | 2028-07-18 | Data Team lead | The first annual review. Rewrote the phasing note for Phase 2, aligned the purge and destroy methods with the media procedures, and added a trigger for new feeds |
 | 1.4 | 2028-08-05 | Data Team lead | Added column-level classification to Section 1 |
 | 1.5 | 2028-08-24 | Data Team lead | Added data service threat detection, its thresholds, and its investigation to Section 2 |
+| 1.6 | 2028-09-11 | Data Team lead | Added provenance verification at each point of use to Section 2 |
 
 ---
 
@@ -108,7 +109,7 @@ Each sweep's results are checked against CCSD Section 2, the discovery scope, an
 
 **Keeping the ledger.** Each entry is locked for 10 years, the longest fixed period in the retention schedule. Entries for rows 3 and 4 describe records kept for the life of the system, so the Data Team extends their locks before they lapse. An entry is disposed of only after every record it describes has been.
 
-**Provenance at each point of use, from Phase 2.** Every record's origin is in the provenance ledger from ingest. Where its record cannot be verified, each point of use either blocks it or flags it.
+**Provenance at each point of use, from Phase 2.** *Traces to DA-1.3.3.* Every record's origin is in the provenance ledger from ingest. Each point of use in [`consumers.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/catalog/consumers.yaml) asks [`verify_use.py`](https://github.com/jessestarkey/Kestrel/blob/main/infra/catalog/verify_use.py) before it reads a record. A record verifies only when all four of the following conditions hold at the moment it is read. First, the ledger chain verifies, including every signature. Second, the record's first entry is its ingest from a registered feed that may land in its store. Third, each later step takes the previous step's output as an input. Fourth, the object's current hash is the last entry's output. Where a record fails any of them, the point of use blocks it or flags it as the table sets, and logs the decision for the Data Team. Federated updates are checked from Phase 3, when that feed starts.
 
 | Point of use | Unverified provenance | Why |
 |---|---|---|

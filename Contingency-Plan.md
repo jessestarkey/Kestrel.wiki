@@ -6,7 +6,7 @@ This plan sets how KESTREL keeps its mission running through a disruption and re
 
 **NIST Control Mapping:** CP-1 (partial) and CP-2 (full), held through RC-4.1.
 
-> **Phasing.** This plan is approved in Phase 2. Backups at the 4-hour objective, immutability, and their provisional objectives already run from Phase 1, under the provisional objectives in Section 3. The business impact analysis confirms them in Phase 2. Fleet restores and fleet drills start in Phase 3, when the fleet integrates.
+> **Phasing.** This plan is approved in Phase 2. Backups at the 4-hour objective and immutability already run from Phase 1. The business impact analysis confirmed the objectives in Section 3 on 2028-08-04. Fleet restores and fleet drills start in Phase 3, when the fleet integrates.
 >
 > **A printed copy.** This plan is printed and kept at the data center, the alternate site, and each operating site. It must be readable when the identity provider is down.
 
@@ -17,13 +17,13 @@ This plan sets how KESTREL keeps its mission running through a disruption and re
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| CP Version | 0.11 |
-| Date | 2028-08-05 |
+| CP Version | 1.0 |
+| Date | 2028-09-11 |
 | Prepared By | Platform Team lead, with Fleet Operations for the fleet and ground segment sections and each team for its restoration order |
 | Reviewed By | ISSM |
 | Approved By | Configuration Control Board, chaired by the chief engineer |
-| Source SADD Version | 0.9 |
-| Source SIP Version | 0.7 |
+| Source SADD Version | 1.0 |
+| Source SIP Version | 1.2 |
 | Classification / Handling | CUI |
 
 ### Version History
@@ -41,6 +41,9 @@ This plan sets how KESTREL keeps its mission running through a disruption and re
 | 0.9 | 2028-06-03 | Platform Team lead | Corrected Section 4, which said every copy was held in compliance mode. Recorded each copy's lock mode, the compliance-mode copy at the alternate site, and the lock period table |
 | 0.10 | 2028-07-18 | Platform Team lead | Added holding the recovery objectives to measured restores to Section 3 |
 | 0.11 | 2028-08-05 | Platform Team lead | Confirmed the recovery objectives, and added backup policy binding, service exports, compliance monitoring, and restore testing to Sections 4 and 5 |
+| 1.0 | 2028-09-11 | Platform Team lead, with Fleet Operations | Approved by the board. Added the gap analysis and reissue to Section 1, the roster to Section 2, integrity checks, the posture dashboard, destructive operations, and geographic protection to Section 4, and sharing during a disruption to Section 7 |
+
+**Handling.** *Traces to RC-4.1.1.* This plan would help an adversary who obtained it, since it names the critical assets, the restoration order, and who acts during a disruption. It is marked CUI and kept in a restricted space in KESTREL's Confluence, readable only by the holders under Approval. Only the Platform Team lead, Fleet Operations' operations lead for the fleet sections, and the ISSM can edit it. The printed copies are kept locked at each site, and a superseded printed copy is destroyed when its replacement arrives. Confluence's audit log records every view and change.
 
 ---
 
@@ -52,7 +55,7 @@ This CP covers every system and mission process inside KESTREL's boundary, in ev
 
 ## 1. Essential Functions, Critical Assets, and Coverage Scope
 
-*Traces to RK-3.2.2 and RC-1.1.1.*
+*Traces to RK-3.2.2, RC-1.1.1, RC-1.1.2, and RC-1.1.3.*
 
 **Essential functions.** The program manager owns the business impact analysis, which the mission leads and Fleet Operations' operations lead fill in. The mission owners confirmed the results below in the full analysis, which traced each function to the systems it cannot run without and to the ones it relies on less directly. The program manager reviews it each year, and reruns it for a process whenever its mission or its systems change materially.
 
@@ -66,6 +69,8 @@ This CP covers every system and mission process inside KESTREL's boundary, in ev
 | Retraining models | 7 days | The training cluster and the snapshots | `7d` |
 
 Every function also rests on identity, the PKI, the hubs and circuits, and the security monitoring platform. Each asset's recovery objective is a tag in Jira Service Management Assets, separate from its mission criticality. A system takes the fastest objective of the processes that depend on it, so the runbooks the signing chain is restored from take the 4-hour objective.
+
+**Critical assets.** *Traces to RC-4.1.1.* This plan names its critical assets from the IRP's [business impact classification register](https://github.com/jessestarkey/Kestrel/blob/main/infra/inventory/criticality.yaml) rather than rating them again, so both plans read one register. Its ten mission-critical systems start with the identity provider and directory, DNS, the PKI and HSMs, the privileged access platform, and the hubs' rule base. The rest are the spoke Key Vaults, the source repository and pipeline, the artifact and model registry, the vulnerability monitor, and the ground segment's configuration. Each sits at the 4-hour objective.
 
 **What each objective backs up.**
 
@@ -81,11 +86,23 @@ Every objective also backs up its runbooks and its OpenTofu, so a restore never 
 
 No system is marked a gap. The documentation platform's shared home, the last one, is copied by its own job into the immutable backup store, as Section 4 describes.
 
+**Gap analysis across the workstreams.** Each system names the workstream that protects it. The supported workstream enrolls hosts in Veeam and cloud resources in Azure Backup. The unsupported workstream holds native and custom exports, and the OT/legacy workstream holds the ground segment from Phase 3. Rebuilt systems hold configuration only. The analysis asks whether any workstream can protect each asset at all, which the weekly reconciliation in Section 4 does not ask. Three assets fall between the workstreams today, each with an owner and a disposition of protect, accept, or retire:
+
+| Gap | Asset | Disposition | Owner | Due |
+|---|---|---|---|---|
+| `SG-001` | The Veeam backup server's configuration database | Protect, through Veeam's own configuration backup to the alternate site | Platform Team | 2029-03-31 |
+| `SG-002` | The StorageGRID grid's configuration and recovery package | Protect, through a custom export staged for a file job | Platform Team | 2029-03-31 |
+| `SG-003` | Entra ID directory objects | Accept, since users are re-created from the personnel feeds | Security Team (ISSM) | 2029-03-31 |
+
+**Review and reissue.** The Platform Team reviews the baseline each year, and revises it whenever a system is added or retired, a recovery tier changes, or a recovery point is revised. The baseline is at version 2.0. A check fails as soon as any of those change without a new version, and it fails until the policy standard, the jobs, and the exports name the current version.
+
 ---
 
 ## 2. Contingency Roster and Contact Information
 
 *Traces to RC-4.1.4.*
+
+The [contingency plan register](https://github.com/jessestarkey/Kestrel/blob/main/tools/contingency/plan.yaml) holds this roster, and a check holds the table to it. Every role has a backup who is not its primary, so no role rests on one person.
 
 | Role | Primary | Backup |
 |---|---|---|
@@ -97,7 +114,7 @@ No system is marked a gap. The documentation platform's shared home, the last on
 | Fleet operations authority | Fleet Operations' operations lead | Fleet Operations' deputy operations lead |
 | Authority to declare fallback and activate the alternate site | Program manager | Chief engineer |
 
-**Reaching people.** Each person on the roster has two ways to be reached that do not need the identity provider. The paging service sends an incident ID and severity only. The printed call tree beside each copy of this plan lists each person's government phone. The names and numbers sit in the printed roster, updated each quarter and whenever someone on it changes.
+**Reaching people.** Each person on the roster has two ways to be reached at any hour that do not need the identity provider. The paging service sends an incident ID and severity only. The printed call tree beside each copy of this plan lists each person's government phone. Email, Microsoft Teams, and the service desk are never the way a contingency role is reached, since each needs the identity provider. The names and numbers sit in the printed roster, updated each quarter and whenever someone on it changes.
 
 ---
 
@@ -145,7 +162,7 @@ Raw collection has an extra safeguard. Aircraft storage modules keep each record
 
 ## 4. Backup Policy, Retention, and Geographic Protection
 
-*Traces to RC-1.2.1, RC-1.2.2, RC-1.3.1, RC-1.3.2, RC-1.5.1, RC-1.5.2, RC-1.6.1, RC-1.6.2, RC-1.7.1, RC-1.7.2, RC-2.1.1, RC-2.2.1, RC-2.2.2, RC-2.3.1, and RC-2.3.2.*
+*Traces to RC-1.2.1, RC-1.2.2, RC-1.3.1, RC-1.3.2, RC-1.5.1, RC-1.5.2, RC-1.6.1 to RC-1.6.4, RC-1.7.1, RC-1.7.2, RC-2.1.1, RC-2.1.2, RC-2.2.1, RC-2.2.2, RC-2.3.1, and RC-2.3.2.*
 
 **Policy by objective.** One policy per recovery objective sets schedule, retention, and immutability. The pipeline binds it to each resource from its recovery-objective tag, and an untagged resource cannot be deployed. Azure Backup applies it in the cloud, and Veeam applies it on premises.
 
@@ -189,13 +206,31 @@ Each objective's lock period covers its longest retention, so a locked copy neve
 
 The Arizona copy of the Veeam jobs stays in governance mode because Veeam supports neither a default policy on its container nor locked per-version policies. The alternate site's object-locked bucket therefore holds every Veeam backup set's compliance-mode copy. Each quarter, and after any change to a repository, the backup operators try a privileged deletion and a shortened retention against a test restore point in each compliance-mode copy, and both must be refused. A spill caught in a locked copy is sanitized by destroying that backup set's key, under the KMP.
 
-**Geographic protection.** Copies leave the data center on two paths. One goes to the alternate site over F19, landing on its hardened repository and in its object-locked bucket. The other goes over F20 to the immutable backup store in US Gov Arizona, which is encrypted with a key held in Arizona. No single site or region holds every copy. Replication runs often enough to meet each objective's recovery point. While the cloud hub is down, the data center keeps local copies, and the alternate site's standby runs on its last replication.
+**Geographic protection.** Copies leave the data center on two paths. One goes to the alternate site over F19, landing on its hardened repository and in its object-locked bucket. The other goes over F20 to the immutable backup store in US Gov Arizona, which is encrypted with a key held in Arizona. No single site or region holds every copy. While the cloud hub is down, the data center keeps local copies, and the alternate site's standby runs on its last replication.
 
-**Who operates the backups.** The Veeam backup server holds every domain controller's image, so every Veeam role is Tier 0. Three vaulted accounts carry the roles, each bound to its own directory group. The Restore Operator and Backup Operator accounts, which restore systems and run jobs, sit in the KESTREL-BackupOps safe. The Backup Administrator account, the only one that can delete copies or shorten retention, sits in KESTREL-Backup with the repositories' root accounts, and every checkout needs an ISSO's approval. The local and domain administrator groups hold no Veeam role, and the console requires MFA. The register is [`infra/backup/security.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/backup/security.yaml), and Ansible applies it to the backup server.
+Separation means no shared failure, not distance alone. The [redundancy register](https://github.com/jessestarkey/Kestrel/blob/main/infra/backup/redundancy.yaml) names each failure domain's site, platform, and administering credentials. A copy counts only when it sits in a domain apart from its primary. Every Veeam backup set therefore keeps one copy at the alternate site, outside the Azure tenant, and one in US Gov Arizona, away from both on-premises sites. The transfer window is how stale an off-site copy may grow, and a check fails any window longer than its system's recovery point.
+
+| Placement | Primary | Off-site copies | Transfer window |
+|---|---|---|---|
+| Veeam backup sets | Data center | Alternate site hardened repository and object-locked bucket, and US Gov Arizona | As each restore point completes, so one job interval at most |
+| Backup key manager | Data center | Alternate site KeyControl node | Continuous replication |
+| Spoke Key Vaults | US Gov Virginia | Each spoke's recovery vault in US Gov Arizona | As each key is created or rotated |
+| Documentation platform shared home | US Gov Virginia | Immutable backup store in US Gov Arizona | 15 minutes |
+| Evidence store | US Gov Virginia | Geo-redundant storage in the paired region | Usually under 15 minutes |
+
+One gap remains open. Gap `RG-001` covers the documentation platform and vulnerability monitor databases, whose point-in-time backups stay in US Gov Virginia. The Platform Team closes it by 2029-03-31 with a nightly verified dump of each database into a locked container in Arizona. KESTREL runs no air-gapped enclave, so no copy depends on rotating offline media.
+
+**Who operates the backups.** The Veeam backup server holds every domain controller's image, so every Veeam role is Tier 0. Three vaulted accounts carry the roles, each bound to its own directory group. The Restore Operator and Backup Operator accounts, which restore systems and run jobs, sit in the KESTREL-BackupOps safe. The Backup Administrator account, the only one that can delete copies or shorten retention, sits in KESTREL-Backup with the repositories' root accounts, and every checkout needs an ISSO's approval. The local and domain administrator groups hold no Veeam role, and the console requires MFA.
+
+**Destructive operations.** Deleting a backup or a repository, or changing a Veeam user, role, or MFA setting, also needs Veeam's four-eyes approval. The approver is the Security Administrator account, which the key custodians hold in its own safe, so no backup operator can approve their own request. An unapproved request expires after one day. Four-eyes does not cover shortening retention, disabling a job, or removing a lock. Those rest on the Backup Administrator safe's dual control, and the compliance-mode copies cannot be unlocked at all. Every Azure Backup vault must be associated with the backup store's Resource Guard, so disabling soft delete, reducing retention, or deleting data needs a Tier 0 administrator's grant for that one operation. Every request, approved, rejected, or expired, reaches the Security Team in Splunk with both identities. The register is [`infra/backup/security.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/backup/security.yaml), and Ansible applies it to the backup server.
 
 **Encryption.** Every Veeam job is encrypted under its own key pair in the backup key manager, which is rooted in the HSMs. A copy job keeps each source job's key, so a system's copies at the alternate site and in Arizona form one backup set. Veeam encrypts all of its traffic, and copies reach the immutable store only over HTTPS. Copies taken before encryption was turned on stay locked until their period ends, under each store's own encryption, and the last of them expires no later than 2029-03-31. The KMP's Section 3 sets each key's rotation and escrow.
 
 **Monitoring.** Every backup job reports its result to Splunk's `backup` index. Veeam's backup server forwards its job events, and the shared home job posts a summary of each run. A generated list of the jobs in [`infra/backup/jobs.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/backup/jobs.yaml) gives each one's objective and owner. Three detections raise a finding when a job fails, when its last success is older than twice its policy's interval, or when a run takes more than twice its 14-day median. A job that stops reporting is treated as stale, not as quiet. Each finding goes to the Platform Team's backup operators, at high severity for a `4h` system, medium for `24h`, and low for `7d`. A finding still unworked after 30 minutes at high, 4 hours at medium, or a day at low escalates to the Platform Team lead.
+
+**Integrity verification.** On the last Friday of each month, Veeam's full health check rereads every copy's blocks against their checksums, in every repository and object store. A copy that fails is a finding against the system its job protects, in the same queue and at the same severity as a failed job. The finding stays open until a new copy passes, rather than closing when the job is rerun. The shared home job stores each file's MD5 with its copy instead, and the quarterly restore tests in Section 5 sample both kinds.
+
+**Posture dashboard.** One Splunk view shows, by recovery objective, each job's success rate and the age of its last good copy against the recovery point. It also shows failed health checks and every open coverage, strategy, and redundancy gap. It reports what the other records decide and changes none of them. Because it maps what the program cannot recover, only the Security Team, the CSSP's readers, and Splunk's administrators can open it.
 
 **Compliance and coverage.** Each week a job compares what is protected with what should be, in two ways. First, it measures each protected resource's applied settings against its objective's policy: the policy applied, the schedule, the copies kept, and the lock period. Each divergence is reported under the objective it failed, naming who changed the setting and when, so the exception process can act on a local override. Retention shorter than the DMP's schedule for the same data is a records finding as well as a recovery one. Second, it reconciles the asset inventory in Jira Service Management Assets with the protected set, and opens a ticket to the owning team for each resource with no protection. Each such gap closes one of three ways: binding a policy, an approved exception under the risk acceptance process, or retiring the resource. A resource with no owning team goes to asset inventory and discovery, not to the backup queue. The open gaps are kept in [`infra/backup/coverage-gaps.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/backup/coverage-gaps.yaml), and fleet capture gaps go to Fleet Operations. Each month the Platform Team reviews every gap, so none is found only when its first restore is needed.
 
@@ -269,46 +304,51 @@ Every contingency role trains within 30 days of assignment, after a system chang
 
 *Traces to RC-4.1.1 and RC-4.1.5.*
 
-**Who a real disruption brings in.**
+**Who a real disruption brings in.** Each party below was consulted while this plan was written, on the subjects the table names (CP-2(1)). The record of each consultation sits with the plan in Confluence, and the [contingency plan register](https://github.com/jessestarkey/Kestrel/blob/main/tools/contingency/plan.yaml) lists each party, which a check holds this table to.
 
-| Party | Its plan or role |
-|---|---|
-| Security Team lead | Owns the IRP, which runs alongside this plan whenever an adversary caused the disruption |
-| The parent organization | Its continuity of operations plan and occupant emergency plans for the data center and the alternate site |
-| The alternate site's facility manager | Operates the site under the facility agreement |
-| Fleet Operations' operations lead | The fleet's operations authority |
-| The CSSP | Monitors the recovery, under its service agreement |
-| Microsoft | Restores provider services, under its authorization |
-| The circuit carriers | Restore the circuits, under priority restoration |
+| Party | Its plan or role | Consulted on |
+|---|---|---|
+| ISSM | The IRP, which runs alongside this plan whenever an adversary caused the disruption | The handoff from containment to restoration, and the known state after an incident |
+| The parent organization | Its continuity of operations plan and occupant emergency plans for the data center and the alternate site | Where its plans and this one meet, and its emergencies that take the facilities first |
+| The alternate site's facility manager | The facility agreement | Activation, staging, work seats, and priority access |
+| Fleet Operations' operations lead | The fleet's operations authority, and the fleet and ground segment sections | Station-only operation, the fleet's manual fallbacks, and restoring the ground segment |
+| The CSSP | Its service agreement | Monitoring during recovery, and its contacts during a disruption |
+| Microsoft | Its authorization and service restoration | Restoring provider services, and the recovery spokes in US Gov Arizona |
+| The circuit carriers | Their priority restoration and contingency plans | Circuit restoration, diverse paths, and the alternate site's circuit |
 
-Each party was consulted while this plan was drafted. The record of that coordination sits with the plan in Confluence.
+**Sharing during a disruption.** *Traces to RC-4.1.5.* Contingency information is CUI, and nothing classified is shared through any KESTREL channel. Program counsel and the PSO set the rules below, since disclosure is a classification and legal question before it is an operational one. A reportable incident follows the IRP's Section 3 instead, and these rules do not apply to it.
 
-**Sharing during a disruption.** Contingency information is CUI.
-
-- The program manager decides what is shared with any outside party.
-- Anything shared with a partner nation goes through the foreign disclosure officer first.
-- Carriers and Microsoft receive only what their restoration needs, such as circuit or service identifiers.
-- Reporting to DC3 and the CSSP follows the IRP.
+| Recipient | May be told | Released by | Through |
+|---|---|---|---|
+| A partner nation | That a release is delayed, and when it is expected | Program manager | The foreign disclosure officer, first |
+| The parent organization or another agency giving mutual aid | The services down, the sites affected, and the help asked for | Program manager | The recovery coordinator |
+| Microsoft or a circuit carrier | Only the service or circuit identifiers its restoration needs | Recovery coordinator | The carrier's or provider's support channel |
+| The CSSP | What it needs to monitor the recovery, under its service agreement | ISSM | The IRP's channels |
+| The press or the public | Nothing, beyond what the program manager approves after public affairs review | Program manager | The program office's public affairs officer |
 
 ---
 
 ## Approval
 
-**Approved By:** Pending. The ISSM reviews version 0.1, and the Configuration Control Board approves it in Phase 2.
+**Reviewed By:** The ISSM, before the board's decision.
 
-**Circulated To:** the Platform Team, IT Operations, Fleet Operations, every team lead, the Security Team, the CSSP, and the alternate site's facility manager.
+**Approved By:** The Configuration Control Board, chaired by the chief engineer, in [CCB-2027-134](Configuration-Control-Board-Decision-Log).
 
-**Approval Date:** Pending.
+**Circulated To:** *Traces to RC-4.1.2.* The whole plan goes to the Platform Team, IT Operations, Fleet Operations and its operations lead, the Security Team, the ISSM, every team lead, and the CSSP. Outside parties receive the portions that name them. The parent organization receives Sections 6 and 7, and the alternate site's facility manager Sections 2 and 6. Microsoft receives the provider service identifiers in Section 7, and each circuit carrier its own circuits in Section 6. A printed copy is kept at the data center, the alternate site, and each operating site, so the plan can be read while systems are down. Each holder confirms receipt, and the [contingency plan register](https://github.com/jessestarkey/Kestrel/blob/main/tools/contingency/plan.yaml) lists every holder.
+
+**Approval Date:** 2028-09-11.
 
 ---
 
 ## Periodic Review and Revision
 
-**Review Cadence:** Annually, as a floor, and after every exercise.
+**Review Cadence:** Annually, as a floor, and after every exercise. The first annual review falls a year after approval.
+
+**How a revision is made.** *Traces to RC-4.1.3.* The Platform Team lead reads each section against what KESTREL has built and the findings from restore tests, failovers, exercises, and objective validation. Fleet Operations' operations lead reads the fleet sections. Each revision goes to every holder under Approval, and the printed copies are replaced within 5 business days, so no stale copy stays in circulation. Lessons also go into Recovery Testing Strategy and the contingency training drills, not only into this plan's text.
 
 **Revision Triggers:**
 - A change to the organization, the systems the plan covers, or where they run
-- The business impact analysis completing in Phase 2, or changing after it
+- A change to the business impact analysis
 - The fleet's arrival in Phase 3
 - A problem found while running or testing the plan
 - A restore test, failover, or exercise showing an objective, a site, or a procedure no longer matches what KESTREL can do
