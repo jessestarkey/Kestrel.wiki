@@ -24,8 +24,8 @@ Every exception in force, from every register. An exception that is recorded but
 
 | Register | Exception | Owner | Approved by | Approved | Ends | Renewals |
 |---|---|---|---|---|---|---|
-| Hardening waivers | HW-001 | Platform Team | CCB-2027-015 | 2027-08-25 | 2028-08-25 | 0 |
 | Threat prevention promotion extensions | CCB-2027-097 | Security Team | Security Team (ISSO, Kendra Voss) | 2028-07-31 | 2028-10-31 | 0 |
+| Hardening waivers | HW-001 | Platform Team | CCB-2027-130 | 2028-08-24 | 2029-02-28 | 0 |
 
 ---
 
@@ -68,6 +68,7 @@ These lists look like exception registers but hold something else, so the common
 | `infra/identity/roles.yaml` | `security_exceptions` | Named write roles in the role design, held to the role catalog's rules |
 | `infra/policy/iac/baseline.yaml` | `disabled_rules` | Scanner tuning, reviewed each quarter under the IaC scanning baseline |
 | `infra/policy/iac/baseline.yaml` | `file_suppressions` | Scanner tuning, reviewed each quarter under the IaC scanning baseline |
+| `infra/artifactory/repositories.yaml` | `curation.waivers` | Who may approve a quarantine window waiver and for how long, a setting rather than a register. Each waiver is held in JFrog Curation, which ends it on its own date |
 | `infra/policy/iac/baseline.yaml` | `dismissed` | False positives, reviewed each quarter under the IaC scanning baseline |
 | `infra/policy/sast/baseline.yaml` | `disabled_rules` | Scanner tuning, reviewed under the SAST false-positive baseline |
 | `infra/pipeline/training.yaml` | `sast.tuning.disabled_rules` | Scanner tuning for the training rules, reviewed each quarter, and never a strict rule |

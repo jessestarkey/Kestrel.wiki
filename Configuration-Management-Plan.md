@@ -15,8 +15,8 @@ This plan sets how KESTREL's components are built, changed, hardened, protected,
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| CMP Version | 1.5 |
-| Date | 2028-08-05 |
+| CMP Version | 1.6 |
+| Date | 2028-08-24 |
 | Prepared By | Platform Team lead, with Fleet Operations for the OT and legacy sections and IT Operations for maintenance, reviewed by the Security Team |
 | Approved By | Configuration Control Board, chaired by the chief engineer |
 | Source SADD Version | 1.0 |
@@ -56,6 +56,7 @@ This plan sets how KESTREL's components are built, changed, hardened, protected,
 | 1.3 | 2028-06-30 | Platform Team lead, with the Security Team | Rewrote Section 10 for just-in-time access, remote access, idle connections, the designated access point, the boundary stack, the management path, and connection approval. Added network telemetry coverage and host and endpoint logging to Section 13 |
 | 1.4 | 2028-07-18 | Platform Team lead, with the Security Team | The first annual review. Added the inventory dashboard and drift detection, the ground segment zones and conduits to Section 8, private endpoint, bot, API, and session monitoring to Section 10, and site DNS to Section 12. Denied untagged resources from Phase 2 |
 | 1.5 | 2028-08-05 | Platform Team lead, with the Security Team | Added the tag value policy to Section 1, the service restriction policy to Section 6, and outbound TLS inspection to Section 8. Extended the approved PPS baseline with drift comparison and yearly recertification |
+| 1.6 | 2028-08-24 | Platform Team lead, with the Security Team | Added decommissioning and orphan rules to Section 3, configuration monitoring to Section 4, and finding dispositions to Section 6. Added sensor placement and signature tuning to Section 11, and DNS threat defense to Section 12 |
 
 ---
 
@@ -208,7 +209,7 @@ The reviewer approves on that assessed risk, not on the change alone. Every chan
 
 *Traces to DI-2.3.1, DI-2.3.2, and DI-2.3.3.*
 
-**Retiring a resource.** The owning team opens a decommissioning record in Jira Service Management. What happens next depends on the component.
+**Retiring a resource.** The owning team opens a Decommissioning request in Jira Service Management, under the [decommissioning procedure](https://github.com/jessestarkey/Kestrel/blob/main/infra/inventory/decommissioning.yaml). The request names the asset, the data it held, and its component class. The owning team's lead approves it, with the ISSO as well for anything that held CUI or key material. What happens next depends on the component.
 
 | Component | How it is retired |
 |---|---|
@@ -217,9 +218,11 @@ The reviewer approves on that assessed risk, not on the change alone. Every chan
 | HSM | Zeroized on site, and destroyed at its end of life |
 | Aircraft or station, from Phase 3 | Keys zeroized, storage destroyed under Media Protection Procedures Section 3, and device certificates revoked |
 
-The Platform Team confirms the asset is gone from Assets, DNS, and the rule base before the record closes.
+A deleted vault key or secret stays recoverable for 90 days, and purge protection stops anyone purging it sooner. It is disabled at once, so nothing can use it while it waits.
 
-**Orphaned resources.** A resource is orphaned when its owning team or tag no longer resolves, or when it has been idle for 60 days. Idle means no sign-ins, no traffic, and no deployments. The Platform Team finds orphans each week from Azure Resource Graph and Assets. The owning team then has 14 days to claim the resource. An unclaimed one is decommissioned.
+**Closing the record.** Every retirement reclaims the asset's workload identities, service accounts, vaulted credentials, certificates, DNS records, firewall and fabric rules, backup jobs, and log sources. Before the request closes, the Platform Team runs the [residue check](https://github.com/jessestarkey/Kestrel/blob/main/infra/inventory/decommission.py) with the asset's names. It reads every register that records one of these, and every spoke's values, for any line that still names the asset. It also confirms the inventory marks the asset retired. The request holds the check's output and the certificate of sanitization or destruction, and closes only when the check finds nothing.
+
+**Orphaned resources.** A resource is orphaned when its owning team or tag no longer resolves, or when the inventory has no record of it a week after discovery. It is also orphaned when idle for 60 days. Idle means no data access, sign-ins, traffic, or changes. Network plumbing such as virtual networks and route tables carries no activity of its own, so it is never judged idle. A [weekly job](https://github.com/jessestarkey/Kestrel/blob/main/infra/inventory/orphans.py) on the key import host finds orphans from Azure Resource Graph, Assets, and the security workspace's activity, under the [orphan rules](https://github.com/jessestarkey/Kestrel/blob/main/infra/inventory/orphans.yaml). It opens an Orphaned Resource request to the owning team, or to the Platform Team when no team resolves. The owning team then has 14 days to claim the resource, with a reason and a date of at most 180 days for its next review, or to retire it. An unclaimed one gets a Decommissioning request, and Splunk raises it to the owning team.
 
 **End of support.** Each platform KESTREL runs itself, such as an operating system, a database engine, a hardware model, or an appliance line, has its vendor's end-of-support date in the [refresh register](https://github.com/jessestarkey/Kestrel/blob/main/infra/inventory/refresh.yaml). That is the date the inventory's end-of-support tag holds for each asset on the platform. Each platform also has a lead time, set from how long its refresh actually takes, 12 months unless the register says otherwise. A [forecast](https://github.com/jessestarkey/Kestrel/blob/main/infra/inventory/refresh.py) runs in the Validate infrastructure workflow and on the clock's date. It fails in three cases:
 
@@ -235,7 +238,7 @@ It also fails on any asset in the inventory export without an end-of-support dat
 
 ## 4. Hardening Baselines and Frameworks
 
-*Traces to DI-3.1.1, DI-3.1.2, DI-3.1.3, DI-3.1.4, DI-3.1.5, DI-3.2.1 to DI-3.2.5, DI-3.3.1 to DI-3.3.4, DI-3.5.1, DI-3.5.2, and NE-1.2.1 to NE-1.2.3.*
+*Traces to DI-3.1.1, DI-3.1.2, DI-3.1.3, DI-3.1.4, DI-3.1.5, DI-3.2.1 to DI-3.2.5, DI-3.3.1 to DI-3.3.4, DI-3.5.1, DI-3.5.2, DI-4.4.1 to DI-4.6.2, and NE-1.2.1 to NE-1.2.3.*
 
 **Reference architecture.** KESTREL's secure reference architecture is the system description's hub-and-spoke design, built in the cloud from DoD Mission Landing Zone and held to the DoW Zero Trust Reference Architecture. The SADD records how each outcome conforms to it. A change to the architecture is a change to the system description, approved through Section 2.
 
@@ -278,6 +281,24 @@ Encryption of stored data is set under the KMP, not here.
 **Platform services and applications.** Managed platform services follow the baselines in `infra/policy/azure/platform-baselines.yaml`, held by the Azure Policy initiatives and the plan rules. Each application follows its hosting baseline in `infra/inventory/hosting-baselines.yaml`: the runtime baseline for first-party code, and vendor guidance with a DISA STIG or SRG for each third-party product. A container or binary that departs from its hardening benchmark needs a waiver in `infra/policy/hardening/waivers.yaml`, approved by the board and expiring within a year. A waiver whose residual risk is above Very Low also needs a risk acceptance. Each managed service firewall admits only the sources `infra/network/service-firewalls.yaml` lists. These change only through Section 2.
 
 **Recording STIG results.** STIG Manager is the system of record for every asset's STIG reviews. Results from the SCAP Compliance Checker and from the Ansible role's OpenSCAP scans are imported against the DISA STIG, keyed by DISA's vulnerability IDs. The ISSOs review the checks a scanner cannot decide and accept each asset's checklist, and STIG Manager exports checklists for eMASS. It runs in Platform Prod, with Azure Database for MySQL and sign-in through Entra ID.
+
+**Configuration monitoring.** The live estate is compared with these baselines every hour, under the [configuration monitoring register](https://github.com/jessestarkey/Kestrel/blob/main/infra/drift/monitoring.yaml). The register has three monitors for baselines, besides the service monitor in Section 6:
+
+- **Compute.** VDI desktops and clusters are read through Azure Policy and Defender for Cloud CSPM. Each data center and alternate site host's latest STIG scan is compared with the checklist the ISSOs last accepted in STIG Manager. A rule accepted as not a finding that is now open is drift. kube-bench's weekly node reports and Gatekeeper's audit of running workloads reach Splunk from each cluster's container logs.
+- **Storage.** Every cloud storage account and database server is checked for public access, lost network isolation, and disabled access logging. Encryption stays under the KMP, and the data lake zones stay with the bucket policy job above.
+- **Platform.** Every other managed service is checked in all four baseline areas. A foundation model deployment whose public endpoint is re-enabled, or whose ContentLogging capability no longer reads false, is a critical finding.
+
+An area a baseline holds by a mechanism no policy reports, such as an OpenTofu module setting, names what catches a live change instead. The plan gate refuses it in code, and the cloud change detection or a Defender for Cloud recommendation reports it outside code.
+
+**Rating and routing drift.** Each finding takes its owner, spoke, and environment from Assets, and the first of these rules that matches sets its severity:
+
+1. A foundation model deployment reachable publicly or logging prompts is critical.
+2. Any finding on a DMZ-facing or Tier 0 asset is high, and so is a production storage or database service open to public access or outside its network isolation.
+3. Any other finding on a production asset is medium, and one on a dev/test asset is low.
+
+Deadlines and queues follow the table in Section 6. Every finding also opens a Configuration Finding request in Jira Service Management to its owning team. The team fixes the asset, changes the baseline through Section 2, shows the finding is a false positive to the Security Team, or records a deviation under this section. The request records which. When a later run no longer sees the finding, it is marked resolved and its request is noted.
+
+**Compliance dashboards.** Three Splunk dashboards, for compute, storage, and platform services, show conformance by owning team and spoke. They also list the open findings oldest first, with each deadline and whether it has passed, and what was resolved in the last 30 days. The Platform Team, the Security Team, the PMO ISSE, and the CSSP read them. A [check](https://github.com/jessestarkey/Kestrel/blob/main/infra/drift/check.py) holds the register to the baselines, the detections, and this plan.
 
 **Fail-secure states.** Each component class that protects a boundary has a defined state it fails to, and keeps the information it needs to recover. Each behavior is tested in stage, or on the spares for the fleet, before KESTREL relies on it.
 
@@ -325,7 +346,7 @@ The job moves the workstation back once it passes, and both moves alert the Plat
 
 ## 6. Service Restriction and Least Functionality
 
-*Traces to DI-4.2.1, DI-4.2.2, DI-4.3.2, and NE-1.3.1 to NE-1.3.3.*
+*Traces to DI-4.2.1, DI-4.2.2, DI-4.3.1, DI-4.3.2, and NE-1.3.1 to NE-1.3.3.*
 
 **The policy.** Every KESTREL host and network path denies all services, ports, and protocols except those its asset type needs. The [service restriction policy](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/service-restriction.yaml) is the authoritative least-functionality standard. It names each asset type, the inbound services it may offer, and where it sits, and the PPSM record lists what crosses a boundary. A service sharing a port with a prohibited protocol, such as SMB 3 on port 445, names the protocol it replaces and the baseline that keeps the two apart. These are prohibited everywhere:
 
@@ -348,13 +369,22 @@ The Security Team approves any protocol a manufacturer requires on fleet equipme
 
 A [check](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/check_service_restriction.py) in the Validate infrastructure workflow holds the policy together. It fails when an asset type offers a prohibited protocol, when a spoke or segment sits under no asset type, or when an enforcement point's code does not exist. It also fails when a spoke's network security group admits a port that no asset type placed there offers.
 
-**Finding a service out of policy.** ACAS scans and Defender for Cloud CSPM look for services outside the policy. A Splunk detection searches the hubs' traffic logs each hour for every prohibited App-ID, allowed or denied.
+**Finding a service out of policy.** Each hour, the configuration drift job compares ACAS's port enumeration of every host with the policy, under the [configuration monitoring register](https://github.com/jessestarkey/Kestrel/blob/main/infra/drift/monitoring.yaml). A host is held to the services of the asset type its Assets record names, or to every asset type placed in its segment when the record names none. Defender for Cloud CSPM reports the same for cloud machines. A Splunk detection also searches the hubs' traffic logs each hour for every prohibited App-ID, allowed or denied.
 
 | Where it is found | Severity | What happens |
 |---|---|---|
 | A DMZ-facing or Tier 0 asset | High | Alerts the Security Team at once, and the owning team disables the service within 24 hours |
 | Any other production asset | Medium | Opens a ticket to the owning team, fixed within 7 days |
 | A dev/test asset | Low | Opens a ticket to the owning team, fixed within 30 days |
+
+**Disposing of a finding.** Every finding, at any severity, opens a Configuration Finding request in Jira Service Management to the owning team, and a high one also reaches the on-call analyst. The owning team closes the request with one of four dispositions:
+
+1. **Fixed.** The team disabled the service, and the next hourly run no longer sees it.
+2. **Baseline change.** The service is needed, so the policy changes through Section 2 first, and the next run confirms it.
+3. **False positive.** The scanner was wrong, and the Security Team records why on the request.
+4. **Deviation.** The asset cannot drop the service, so the Configuration Control Board approves a registered exception, as for a retained protocol above.
+
+A finding past its deadline shows as overdue on the compute compliance dashboard. The Security Team raises it with the owning team's lead at the weekly detection review.
 
 ---
 
@@ -581,7 +611,7 @@ A check in the Validate infrastructure workflow tests all four. A Splunk detecti
 
 ## 11. Traffic Inspection Tuning
 
-*Traces to NE-2.11.1, NE-2.11.4, NE-3.2.4, NE-3.2.5, and NE-3.8.2.*
+*Traces to NE-2.11.1, NE-2.11.4, NE-3.2.2, NE-3.2.4, NE-3.2.5, and NE-3.8.2.*
 
 The template flags NE-2.11.4, NE-3.2.5, and NE-3.8.2 as reading like logs of tuning events. KESTREL states the standing rule for each here. Each tuning change is a merge request, so the GitLab history is the log.
 
@@ -591,7 +621,9 @@ The template flags NE-2.11.4, NE-3.2.5, and NE-3.8.2 as reading like logs of tun
 
 **Intrusion prevention modes.** Threat Prevention blocks at the DMZ's inbound paths, the circuits, and each operating site's conduit. East-west rule sets between spokes start in alert mode. A rule set moves to blocking after 30 days without an unexplained false positive, with the Security Team's approval. No rule set is currently kept in alert mode past its 30 days.
 
-**Signature tuning.** A signature that fires on known-good behavior is narrowed to exclude that source and destination. It is never disabled outright. The Security Team reviews every exclusion each quarter and removes any whose cause has gone.
+**Signature tuning.** *Traces to NE-3.2.5.* A signature that fires on known-good behavior is narrowed to exempt the specific hosts involved, through a threat exception on that one signature in one rule set. It is never disabled outright, and never exempted for every address, so the threat class stays covered everywhere else. Each narrowing is an entry in the [intrusion prevention register](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/threat-prevention.yaml), under `tuning`, and the Panorama root writes it into the profile. The entry names the signature, the rule base address objects it exempts, the alerts that showed the behavior is known-good, its approver, and the date it is next reviewed. A check in the Validate infrastructure workflow fails when a narrowing exempts every address or a whole spoke, or when its review date has passed. The Security Team reviews every narrowing each quarter, removes any whose cause has gone, and files the review under `infra/network/tuning-reviews/`. The check also fails when that quarterly review is overdue. Sensor notices are tuned in Corelight's own policy under the same rule. Tuning never promotes a path to blocking, which stays under the promotion rule above.
+
+**On-premises sensors.** *Traces to NE-3.2.2.* Corelight sensors add detection where the hub firewalls do not see. The [sensor register](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/sensors.yaml) places one on a tap of the data center hub pair's fabric-facing links, and one on an ACI SPAN session of the mission endpoint groups, which the fabric joins without the hub. A third sits on a tap of the IT/OT DMZ, and a fourth on a SPAN session inside the alternate site's firewall pair. No sensor sits inline, since an inline failure on those links would cut mission traffic, and an inline sensor would have to fail open. Every data center and alternate site segment is watched by a sensor, except the out-of-band networks, whose management sessions the privileged access platform records. A check in the Validate infrastructure workflow fails when a segment is unwatched without a reason, a sensor sits inline and fails closed, or the sensors exceed their license. The SPAN sessions are set at build under a change record, like the fabric's other access policies.
 
 **Passive monitoring, from Phase 3.** Nozomi Guardian sensors learn each ground segment zone's normal traffic, then alert on deviations. They never act on traffic. Each maintenance window that changes equipment ends with a re-profiling, which Fleet Operations and the Security Team approve. A re-profiling may not absorb a deviation the Security Team has not explained.
 
@@ -599,7 +631,7 @@ The template flags NE-2.11.4, NE-3.2.5, and NE-3.8.2 as reading like logs of tun
 
 ## 12. DNS and Email Authentication Architecture
 
-*Traces to NE-3.3.1 to NE-3.3.4, NE-3.4.3, NE-3.5.1, and NE-3.6.3.*
+*Traces to NE-3.3.1 to NE-3.3.4, NE-3.4.3, NE-3.5.1 to NE-3.5.3, and NE-3.6.3.*
 
 **Resolvers.** Infoblox NIOS appliances resolve for the data center and the alternate site. A pair of NIOS virtual appliances in Platform Prod, in separate availability zones, resolves for the cloud. Azure DNS holds only the private zones. Hosts may use no other resolver. The hubs block outbound DNS, DNS over HTTPS, and DNS over TLS to anywhere else. The [DNS register](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/dns.yaml) names every member and its role, and the [`dns_security` role](https://github.com/jessestarkey/Kestrel/tree/main/infra/ansible/roles/dns_security) sets the Grid from it. Recursion answers only KESTREL's own ranges.
 
@@ -620,7 +652,21 @@ The template flags NE-2.11.4, NE-3.2.5, and NE-3.8.2 as reading like logs of tun
 
 The pair is built and tested on the spare stations' bench in Phase 2, and at each operating site when the fleet integrates. A check in the Validate infrastructure workflow confirms each site has a pair, serves only its own clients, and holds only private names.
 
-**Releasing a blocked domain.** Infoblox Threat Defense blocks known-malicious, newly registered, and algorithmically generated domains. A team requests a release in Jira Service Management with the business reason. The Security Team checks the domain and adds a passthru rule that expires after 30 days. A release on a Tier 0 or DMZ asset needs the ISSM's approval. The request tickets are the record of each release.
+**Threat Defense.** *Traces to NE-3.5.1.* Infoblox Threat Defense feeds reach the Grid as response policy zones, pulled by zone transfer with TSIG over the `f29-dns-threat-feed` rule. No query data goes back to Infoblox. The data center and cloud members pull each feed, and the Grid serves it to every recursive member. The [DNS register](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/dns.yaml) lists the zones in the order the resolvers apply them:
+
+1. The release zone, which lets a released domain resolve.
+2. The CSSP's domain indicators, loaded by the Security Team as a local zone.
+3. Infoblox's base feed of known malicious and compromised domains.
+4. Its high and medium risk feeds, which carry suspicious, lookalike, and newly observed domains.
+5. Its informational feed of newly observed emergent domains.
+
+Every blocking zone answers with the sinkhole name rather than NXDOMAIN, so the host, the domain, and the time stay on record. A host that then tries to connect reaches the sinkhole address in the security monitoring segment, where the hub logs the attempt and Splunk raises it as critical. NIOS sets the order of policy zones only in Grid Manager, so the Platform Team applies the order there and confirms it after each change.
+
+**Releasing a blocked domain.** A team requests a release in Jira Service Management with the business reason. The Security Team checks the domain and adds it to the register's releases, with its ticket, its approver, and an expiry no more than 30 days out. The `dns_security` role writes each release as a passthru rule and removes it once the register drops it. A release on a Tier 0 or DMZ asset needs the ISSM's approval. A check in the Validate infrastructure workflow fails when a release has lapsed, runs longer than 30 days, or lacks the ISSM's approval where it needs it.
+
+**DNS abuse analytics.** *Traces to NE-3.5.2.* Splunk analytics read the resolvers' query records for tunneling, whether by long random labels or by many distinct names under one parent. They also look for bursts of TXT and NULL lookups, and for beaconing at a fixed interval. A parent domain whose normal traffic looks like abuse, such as a telemetry service, may be quieted for the named detections only, never for all of them. Each quieted parent is an entry in the DNS register with its reason and decision.
+
+**Dangling records.** *Traces to NE-3.5.3.* The hourly inventory sync exports every record in KESTREL's zones and every address and host name a live resource answers on. The [dangling record reconciler](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/dangling_dns.py) flags an address record whose address no live resource holds, and an alias to a provider-hosted name that no live resource answers on. It follows aliases within KESTREL's own zones. Each finding is a ticket to the owning team under Resource Decommissioning Governance, which retires the record. A record kept for a resource still being built is listed with its ticket and date, and is reported again once that date passes.
 
 **Email.** KESTREL runs no email service, and the AO approved removing SI-8 (CCSD tailoring action 1). So it has no DKIM, SPF, or DMARC configuration.
 
@@ -830,11 +876,11 @@ Each item below is living data that a system loads or checks, kept where its too
 
 ## Approval
 
-**Approved By:** The Configuration Control Board, chaired by the chief engineer, approved version 1.0 in [CCB-2027-099](Configuration-Control-Board-Decision-Log), after the Security Team's review against the SADD. It approved version 1.1 in [CCB-2027-102](Configuration-Control-Board-Decision-Log) and [CCB-2027-103](Configuration-Control-Board-Decision-Log), version 1.2 in [CCB-2027-109](Configuration-Control-Board-Decision-Log), version 1.3 in [CCB-2027-116](Configuration-Control-Board-Decision-Log) and [CCB-2027-117](Configuration-Control-Board-Decision-Log), version 1.4 in [CCB-2027-120](Configuration-Control-Board-Decision-Log), [CCB-2027-122](Configuration-Control-Board-Decision-Log), and [CCB-2027-123](Configuration-Control-Board-Decision-Log), and version 1.5 in [CCB-2027-126](Configuration-Control-Board-Decision-Log) and [CCB-2027-127](Configuration-Control-Board-Decision-Log). Rules marked from Phase 2 or Phase 3 take effect when their components arrive, and each pending baseline in the appendix comes under this plan when it is built.
+**Approved By:** The Configuration Control Board, chaired by the chief engineer, approved version 1.0 in [CCB-2027-099](Configuration-Control-Board-Decision-Log), after the Security Team's review against the SADD. It approved version 1.1 in [CCB-2027-102](Configuration-Control-Board-Decision-Log) and [CCB-2027-103](Configuration-Control-Board-Decision-Log), version 1.2 in [CCB-2027-109](Configuration-Control-Board-Decision-Log), version 1.3 in [CCB-2027-116](Configuration-Control-Board-Decision-Log) and [CCB-2027-117](Configuration-Control-Board-Decision-Log), and version 1.4 in [CCB-2027-120](Configuration-Control-Board-Decision-Log), [CCB-2027-122](Configuration-Control-Board-Decision-Log), and [CCB-2027-123](Configuration-Control-Board-Decision-Log). It approved version 1.5 in [CCB-2027-126](Configuration-Control-Board-Decision-Log) and [CCB-2027-127](Configuration-Control-Board-Decision-Log), and version 1.6 in [CCB-2027-130](Configuration-Control-Board-Decision-Log) and [CCB-2027-133](Configuration-Control-Board-Decision-Log). Rules marked from Phase 2 or Phase 3 take effect when their components arrive, and each pending baseline in the appendix comes under this plan when it is built.
 
 **Circulated To:** the Platform Team, IT Operations, Fleet Operations, the Security Team, every team lead, and the CSSP.
 
-**Approval Date:** 2028-08-05.
+**Approval Date:** 2028-08-24.
 
 **Stored In:** KESTREL's Confluence, in the governance space, which only KESTREL's staff and the CSSP can read. The page's version history is the record of each revision.
 

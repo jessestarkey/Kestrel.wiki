@@ -15,8 +15,8 @@ This plan sets how KESTREL's models and AI use cases are taken in, chosen, teste
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| AISP Version | 1.3 |
-| Date | 2028-08-05 |
+| AISP Version | 1.4 |
+| Date | 2028-08-24 |
 | Prepared By | ML Team lead, with the mission teams for their use cases and the PMO ISSE for Section 3 |
 | Reviewed By | Marcus Oyelaran, ISSM, and the AI/ML Governance Review Board |
 | Approved By | Configuration Control Board, chaired by the chief engineer |
@@ -35,6 +35,7 @@ This plan sets how KESTREL's models and AI use cases are taken in, chosen, teste
 | 1.1 | 2028-01-10 | ML Team lead | Stated that the use case ratings are the tagging framework's mission criticality ratings, carried on each inventory record |
 | 1.2 | 2028-01-15 | ML Team lead | Published the approved AI component catalog and linked it from Section 2, after the review board approved its first entries |
 | 1.3 | 2028-08-05 | ML Team lead, with the PMO ISSE | Added the training pipeline rules and their deviations to Section 6 |
+| 1.4 | 2028-08-24 | ML Team lead, with the PMO ISSE | Added rule TR-10 and the training environment, access, network, and model artifact controls to Section 6 |
 
 ---
 
@@ -311,7 +312,7 @@ Mission Team 2 builds the approval gate, and Fleet Operations keeps the boundary
 
 ## 6. Training Infrastructure Configuration
 
-*Traces to AI-4.8.1 and AI-4.8.2.*
+*Traces to AI-4.8.1 and AI-4.8.2, with the sections below tracing their own activities.*
 
 **The baseline.** The training cluster, its snapshots, and the model registry meet the policy every infrastructure module meets, plus the rules below. Generic rules do not cover them, since each concerns how training exposes accelerators, notebooks, data, or the registry. The [training pipeline register](https://github.com/jessestarkey/Kestrel/blob/main/infra/pipeline/training.yaml) lists them, and Conftest checks the plan rules on every OpenTofu plan through [`training.rego`](https://github.com/jessestarkey/Kestrel/blob/main/infra/policy/opa/training.rego). GitLab IaC Scanning runs beside it with the same KICS rules as every other repository.
 
@@ -326,12 +327,21 @@ Mission Team 2 builds the approval gate, and Fleet Operations keeps the boundary
 | `TR-07` | A blob data role is granted on one container and never on a whole store | The plan |
 | `TR-08` | Accelerator node pools carry the accelerator taint | The plan |
 | `TR-09` | Only the experimentation workspaces' namespace schedules onto accelerators | Gatekeeper, at admission |
+| `TR-10` | Every compute cluster scales to zero nodes within two minutes of its last job, so Azure deallocates each idle node | The plan |
 
 Four further rules are held by mechanisms outside the plan. First, training reaches only the model registry, the package mirror, and the ML training zone, through the flow map's rules. Second, each run's identity reads only the snapshots it declares and writes only to its own output (`AI-4.2`). Third, snapshots are read-only once taken, in lakeFS. Fourth, only Platform Prod's release runners write to the model registry, through Artifactory's permissions.
 
 **Blocking.** A plan that breaks any rule above fails the policy gate and is not applied. A KICS finding at High severity or above blocks the merge request until the PMO ISSE approves it. A Medium or Low finding is reported to the ML Team and tracked.
 
 **Deviations.** None are accepted today. A deviation is recorded in the register with its rule, its resource, the reason, the ISSO who approved it, and an expiry no more than 180 days after approval. An expired deviation fails the check, so an exception taken during a capacity shortage is reviewed rather than left in place.
+
+**Training environments.** *Traces to AI-4.1.1, AI-4.1.2, AI-4.13.1, and AI-4.13.2.* Each run gets fresh containers on whole nodes of the training cluster, from an approved Artifactory image named by digest. The job gate refuses any other compute or image. Every job's command runs through the image's entry point, `kestrel-train`, which makes three checks of its own. First, it refuses a node whose scratch directory still holds files, or whose devices run another process or hold more memory than a fresh driver does. Second, it hashes the assembled environment and halts the run if the hash differs from the pipeline's signed baseline. Third, it wipes the scratch directory and caches when the job ends, whatever its result. A crashed node skips that wipe, so the next job's start check refuses it, and `TR-10` scales the cluster to zero within two minutes so Azure deallocates the node. Every package in a training environment is pinned by version and sha256, transitive ones included, and the image installs them with pip's hash-checking mode and no dependency resolution.
+
+**Training access.** *Traces to AI-4.2.1.* The [training register's](https://github.com/jessestarkey/Kestrel/blob/main/infra/pipeline/training.yaml) access list names every group and identity reaching ML Dev/Test, with its scope and why. A grant the design does not justify stays listed as a finding, with its owner and due date, until it is removed. ML engineers read jobs through a custom reader role, and only the pipeline identity submits them, through a custom role that cannot change compute, datastores, or the registry. A job reads only snapshots, mounted read-only, and writes only under its own run's path. The Account Management Plan's training platform campaign reviews the list twice a year.
+
+**Training network.** *Traces to AI-4.3.1 and AI-4.3.2.* The training subnet admits only the platform's probes, Platform Prod's runners, the ML training zone, and the experimentation workspaces' submissions. It reaches only the shared services' registry, mirror, and resolvers, and the monitoring platform. Mission stage reaches ML Dev/Test's cluster and endpoint subnets for inference, never the training subnet. Each allowed destination carries a ceiling on what the subnet may send it in an hour, and Splunk alerts the Security Team on a transfer above it or on any refused connection.
+
+**Model artifacts.** *Traces to AI-4.7.1, AI-4.7.2, and AI-4.14.2.* Weights are admitted only as safetensors, judged by their bytes, never by their names. A multi-file model is admitted or refused as a whole, and archives are read member by member. A pickle-backed or HDF5 checkpoint the catalog approves must pass ModelScan with no finding, and is converted to safetensors with an unpickler that builds tensors only. The scan result is attested to the model by digest, and both the training submit job and every serving deployment verify it before use. A format outside the approved list needs a recorded decision, with its approver, in the register, and none is approved today. Each trained model is signed by digest as the pipeline's last step, with its run, definition, environment, and snapshots in the signature, and serving verifies that signature against the run it names.
 
 ---
 
