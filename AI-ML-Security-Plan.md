@@ -15,8 +15,8 @@ This plan sets how KESTREL's models and AI use cases are taken in, chosen, teste
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| AISP Version | 1.5 |
-| Date | 2028-09-11 |
+| AISP Version | 1.6 |
+| Date | 2028-09-29 |
 | Prepared By | ML Team lead, with the mission teams for their use cases and the PMO ISSE for Section 3 |
 | Reviewed By | Marcus Oyelaran, ISSM, and the AI/ML Governance Review Board |
 | Approved By | Configuration Control Board, chaired by the chief engineer |
@@ -37,6 +37,7 @@ This plan sets how KESTREL's models and AI use cases are taken in, chosen, teste
 | 1.3 | 2028-08-05 | ML Team lead, with the PMO ISSE | Added the training pipeline rules and their deviations to Section 6 |
 | 1.4 | 2028-08-24 | ML Team lead, with the PMO ISSE | Added rule TR-10 and the training environment, access, network, and model artifact controls to Section 6 |
 | 1.5 | 2028-09-11 | ML Team lead, with the PMO ISSE | Recorded the first annual review. Added platform model expiry to Section 1, selection evidence and the catalog lifecycle to Section 2, the AI threat taxonomy and design gate to Section 4, and experiment tracking to Section 6 |
+| 1.6 | 2028-09-29 | ML Team lead, with the PMO ISSE | Added the privacy requirements baseline to Section 1, outside model APIs to Section 2, the robustness register to Section 3, and model provenance, reference models, annotations, snapshots, and offline packages to Section 6 |
 
 ---
 
@@ -50,7 +51,7 @@ Before a model is fielded, Certification to Field checks it against this plan. V
 
 ## 1. Use Case Intake and Privacy Requirements
 
-*Traces to AI-1.1.1, AI-1.1.2, AI-1.1.3, AI-1.1.4, AI-1.1.5, AI-1.2.1, and AI-1.2.2.*
+*Traces to AI-1.1.1, AI-1.1.2, AI-1.1.3, AI-1.1.4, AI-1.1.5, AI-1.2.1, AI-1.2.2, and AI-1.2.3.*
 
 **One way in.** Every AI use case and new model enters through the ASP's intake request, with its AI section filled in. So does a materially new use of a fielded model. The AI section names:
 
@@ -80,31 +81,46 @@ The answers are self-reported and unverified. Each option maps onto the tier cri
 
 **The expiry rule.** A platform model's removal review falls no more than 180 days after the board admits it. If no use case is certified on it by then, the board reviews it for removal. The use case inventory's check then fails from the day after the date until the board records a removal or a new date. A model therefore cannot stay in the program without an owner and a use.
 
-**Regimes in scope.** Training and inference data are CUI. Payload vendor data falls under each vendor's data rights terms, so vendor A and B data never share a training set. The Privacy Act applies to any record of a person, though KESTREL's models make no decision about individuals.
+**Regimes in scope.** *Traces to AI-1.2.1.* Training and inference data are CUI. Payload vendor data falls under each vendor's data rights terms, so vendor A and B data never share a training set. The Privacy Act applies to any record of a person, though KESTREL's models make no decision about individuals. The privacy officer derives the requirements below from the label set and the PIA. A category is personal whenever one of its CCSD rows carries the General Privacy category or draws on a PIA collection.
 
-**Privacy requirements.** Incidental imagery of people is the only personal information in KESTREL's collection.
+**Privacy requirements.** Incidental imagery of people is the main personal information a model reads. The requirements are held in [`requirements.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/tools/privacy/requirements.yaml), and the list and table below are [generated](https://github.com/jessestarkey/Kestrel/blob/main/tools/privacy/plans.py) from it. A [check](https://github.com/jessestarkey/Kestrel/blob/main/tools/privacy/check_requirements.py) fails when a category's personal marking differs from its labels, or when an approved use case reads no category. It also fails when a personal category has neither a technique nor a requirement it is kept under.
 
-1. No model is trained to identify, track, or re-identify individuals.
-2. A training set keeps imagery of people only where a detection task needs it.
-3. The privacy officer approves each new training set's handling before training starts.
-4. The person-detection model's recall for people in a frame is at least 99%, with a target of 99.5%. Its misses decide what reaches dev/test data and partner releases.
-5. Removing a person's record later means retraining the model without it, not editing the weights.
+<!-- privacy-requirements:start -->
+1. No model is trained to identify, track, or re-identify individuals. *(Verified under `AI-5.6`.)*
+2. A training set keeps imagery of people only where a detection task needs it. *(Verified under `AI-2.3`.)*
+3. The privacy officer approves each new training set's handling, against this baseline's version, before training starts. *(Verified under `AI-2.3`.)*
+4. The person-detection model's recall for people in a frame is at least 99%, with a target of 99.5%, since its misses decide what reaches dev/test data and partner releases. *(Verified under `AI-2.3`.)*
+5. Removing a person's record later means retraining the model without it, not editing the weights. *(Verified under `AI-9.8`.)*
+6. Payload Vendor A and Vendor B data never share a training set, and a training run reaches vendor data only with that vendor's rights. *(Verified under `DA-1.2`.)*
+7. Free-text fields are masked with the technique this baseline sets before a training set is snapshotted. *(Verified under `AI-2.3`.)*
+8. Data collected for one purpose trains or feeds a model for another only after the privacy officer records the two purposes as compatible. *(Verified under `AI-1.1`.)*
+9. AI-assisted triage reads account names only to attribute the events in an alert, and its summary never rates or profiles a person. *(Verified under `AI-8.8`.)*
+10. The coding agent recalls a developer's user notes only in that developer's sessions, and deletes them when the account is removed. *(Verified under `AI-8.15`.)*
+<!-- privacy-requirements:end -->
 
-**De-identification by data category.**
+**De-identification by data category.** *Traces to AI-1.2.2.* Each category's technique states its parameters and the utility floor the Data Team and the ML Team agreed they can meet. KESTREL uses no differential privacy. Its models do not learn about individuals, and the privacy attacks in Section 3 test that they leak none.
 
-| Data | Technique | Parameters | Utility floor |
-|---|---|---|---|
-| Text fields in training records | Removal and masking, with Presidio | Names, identifiers, and contact details | Labels and timestamps kept |
-| Imagery for dev/test and partner releases | Blurring or cropping people | The person-detection model from Phase 3, a Data Team reviewer before then | Vehicles, equipment, and terrain left clear |
-| Imagery for training detection models | None, kept under requirement 2 | Not applicable | Not applicable |
+<!-- privacy-techniques:start -->
+| Data | CCSD rows | Use cases | Personal | Technique | Parameters | Utility floor |
+|---|---|---|---|---|---|---|
+| Raw EO/IR and RF collection, and the training sets drawn from it | 1, 7 | AIUC-001, AIUC-002, AIUC-003 | Yes | None, kept under requirement 2 | Not applicable | Not applicable |
+| Imagery copied into dev/test data or a partner release | 1, 4, 7 | AIUC-003 | Yes | Blurring or cropping people | Every person the person-detection model finds at a confidence of 0.30 or above is blurred with a kernel no face survives, or cropped out. A Data Team reviewer does this until the model is certified in Phase 3 | Vehicles, equipment, and terrain stay clear, and the cloud detection model's mean average precision on the blurred test set stays within 2 points of the unblurred set |
+| Free-text fields in training records, such as analyst corrections and annotations | 3, 7 | AIUC-001, AIUC-002 | Yes | Removal and masking | Presidio replaces PERSON, EMAIL_ADDRESS, PHONE_NUMBER, US_SSN, and the DoD ID number with the entity type, at a score of 0.5 or above | Labels, timestamps, and object classes are kept, and no more than 1 in 100 sampled records loses a label to a false positive |
+| Finished mission reports indexed for retrieval | 3 | AIUC-004 | No | None | Not applicable | Not applicable |
+| Collection requests and mission plans | 5 | AIUC-005 | No | None | Not applicable | Not applicable |
+| Security alerts and the telemetry behind them | 14 | AIUC-006 | Yes | None, kept under requirement 9 | Not applicable | Not applicable |
+| Source code, infrastructure code, and pipeline definitions | 9 | AIUC-007 | No | None | Not applicable | Not applicable |
+| The coding agent's user notes, from Phase 3 | 15 | AIUC-007 | Yes | None, kept under requirement 10 | Not applicable | Not applicable |
+<!-- privacy-techniques:end -->
 
-KESTREL uses no differential privacy. Its models do not learn about individuals, and the privacy attacks in Section 3 test that they leak none.
+**The baseline.** *Traces to AI-1.2.3.* The privacy officer, program legal counsel, the ML Team lead, and the ISSM each sign the requirement set, and the Configuration Control Board approves it as a numbered baseline. The file records the baseline's version and a SHA-256 digest of its content, and the check fails when the content no longer matches. A changed requirement therefore needs a new approval before training, serving, or data engineering work is measured against it. Training set approvals, the training data privacy controls, and privacy-attack testing each cite the baseline version they were measured against. A new data source, a new use case, a changed model purpose, or a PIA reassessment opens a revision, which the privacy officer leads.
+
 
 ---
 
 ## 2. Model Selection, Component Vetting, and Third-Party API Governance
 
-*Traces to AI-1.3.1, AI-1.3.2, AI-1.3.3, AI-1.4.1, AI-1.4.2, AI-1.4.3, AI-1.4.4, and AI-8.3.1.*
+*Traces to AI-1.3.1, AI-1.3.2, AI-1.3.3, AI-1.4.1, AI-1.4.2, AI-1.4.3, AI-1.4.4, AI-8.3.1, and AI-8.3.2.*
 
 **Selection criteria.** A model, publisher, or pretrained checkpoint is shortlisted only when its record answers all of these.
 
@@ -148,6 +164,10 @@ The criteria are set before candidates are on the table, since criteria written 
 | Keys and access | Customer-managed keys, private endpoint, workload identity only, and key-based access disabled |
 | Versions | Each deployment pins its version. A retirement notice triggers Section 3's re-test before the use case moves. |
 | Deletion | The provider confirms deletion when a deployment is retired, under Section 8 |
+
+**What leaves the boundary.** *Traces to AI-8.3.1.* The [vendor API register](https://github.com/jessestarkey/Kestrel/blob/main/tools/ai/vendor-apis.yaml) states the permitted content by CCSD Section 2 row, with the use cases that send each. Report excerpts and retrieved reports (row 3), collection requests (row 5), code excerpts (row 9), and alert fields (row 14) may be sent. Raw collection, flight control data, credentials, key material, and identity records (rows 1, 6, 12, 13, and 15) never may. Retrieved context counts as sent, since it leaves in the same request as the prompt. Each permitted row keeps the retention the DMP's schedule sets for it, and the provider keeps none. Inference-Time PII Handling, Output Validation, and the Data focus area's DLP enforce these limits. A check fails if a use case on the API sends a row the register does not name.
+
+**API credentials.** *Traces to AI-8.3.2.* No API key exists for any model deployment. Key access is disabled on the account, the IL5 initiative's `kestrel-ai-local-auth-disabled` policy denies an account that would accept a key, and the plan rule refuses one before it is applied. Each calling workload authenticates with its own Entra identity, so no key sits in code, an image, or a setting, and none needs rotating. Turning key access on would make the key a vaulted secret under the rotator, at 90 days and at once on suspected exposure, and that change goes to the Configuration Control Board first.
 
 ---
 
@@ -232,6 +252,8 @@ Membership inference may score an area under the curve of 0.60 at most. At AL 3 
 AL 1's minimums are the floor for characterizing a model with no use case yet. Evasion, poisoning, out-of-distribution, and privacy results are intrinsic to the model. A later use case's acceptance testing may reuse them. Jailbreak and injection results depend on the deployed configuration, so each use case is tested again.
 
 **Suite sizing.** Every suite holds at least 200 cases. It must also hold at least three divided by the allowed failure rate at the target. An AL 4 jailbreak suite therefore holds at least 1,500 attempts.
+
+**The requirements register.** *Traces to AI-1.6.1 and AI-1.6.2.* The [robustness register](https://github.com/jessestarkey/Kestrel/blob/main/tools/ai/robustness.yaml) applies this section to each use case. It records each use case's criticality and required properties, and each class that does not apply with its rationale. The PMO ISSE signs each rationale, and the class goes to the red team exercise (`AI-5.7`). A check derives each oversight mode from the use case inventory's answers and each level from the matrix above. It fails when a level differs from the table above or from the charter's tier. It also fails on a threshold that differs from the table, or a level looser than the one below it.
 
 **Pre-deployment checks.**
 
@@ -367,7 +389,17 @@ Four further rules are held by mechanisms outside the plan. First, training reac
 
 **Model artifacts.** *Traces to AI-4.7.1, AI-4.7.2, and AI-4.14.2.* Weights are admitted only as safetensors, judged by their bytes, never by their names. A multi-file model is admitted or refused as a whole, and archives are read member by member. A pickle-backed or HDF5 checkpoint the catalog approves must pass ModelScan with no finding, and is converted to safetensors with an unpickler that builds tensors only. The scan result is attested to the model by digest, and both the training submit job and every serving deployment verify it before use. A format outside the approved list needs a recorded decision, with its approver, in the register, and none is approved today. Each trained model is signed by digest as the pipeline's last step, with its run, definition, environment, and snapshots in the signature, and serving verifies that signature against the run it names.
 
-**Experiment tracking.** *Traces to AI-3.2.1.* Every training run logs to Azure Machine Learning's MLflow tracking in ML Dev/Test, which the cluster configures for each job. Each run then gets a run record assembled from the run itself and the systems that launched it, never from anything a researcher enters afterward. The record holds the code revision, the definition digest, the image and environment hash, the lock file's digest, and the hyperparameters. It also holds each snapshot's identifier and content hash, the base model, the metrics, and the identities that launched the run. The hyperparameters are the job's literal inputs, which the signed definition fixes, and the identities are the job's creator and the person who started the submit job. The [training register](https://github.com/jessestarkey/Kestrel/blob/main/infra/pipeline/training.yaml) lists each field and its source. The sign job assembles the record before it signs and stops when any field is missing, so a checkpoint without a complete record never reaches the model registry and cannot be promoted. The AI-BOM is built from the same record. Runs in the experimentation workspaces still log to MLflow, but they never reach the sign job, so none can be promoted.
+**Experiment tracking.** *Traces to AI-3.2.1.* Every training run logs to Azure Machine Learning's MLflow tracking in ML Dev/Test, which the cluster configures for each job. Each run then gets a run record assembled from the run itself and the systems that launched it, never from anything a researcher enters afterward. The record holds the code revision, the definition digest, the image and environment hash, the lock file's digest, and the hyperparameters. It also holds each snapshot's identifier and content hash, the base model, the metrics, and the identities that launched the run. The hyperparameters are the job's literal inputs, which the signed definition fixes, and the identities are the job's creator and the person who started the submit job. The [training register](https://github.com/jessestarkey/Kestrel/blob/main/infra/pipeline/training.yaml) lists each field and its source. The sign job assembles the record before it signs and stops when any field is missing, so a checkpoint without a complete record never reaches the model registry and cannot be promoted. The AI-BOM is built from the same record, including for a model trained from scratch, which has no base component. Runs in the experimentation workspaces still log to MLflow, but they never reach the sign job. A workspace checkpoint becomes a starting point only through reference promotion, below.
+
+**Model provenance.** *Traces to AI-1.5.1 and AI-1.5.2.* Every pretrained checkpoint has one approved distribution path in the [model integrity register](https://github.com/jessestarkey/Kestrel/blob/main/infra/pipeline/model-integrity.yaml), with its publisher and the evidence the publisher gives. The intake refuses a file from any other host or path, so a legitimate model pulled from a mirror or re-uploaded under the same name fails. The torchvision checkpoint's publisher gives only the first eight digits of its SHA-256, in the file name. Eight digits prove little against a deliberate substitution, so the first intake records the full digest after checking the prefix, and every later intake and load compares against it. The intake attests the publisher's digest and the admitted files' digests to the model, since conversion to safetensors changes the bytes. Each hosted deployment pins the version its selection record approved, with automatic upgrades off. A plan rule refuses any other version, and Splunk alerts the ML Team when anyone but the pipeline changes a deployment. A pinned deployment stops working when its version retires, so each retirement date starts Section 3's re-test well before it.
+
+**Reference models.** *Traces to AI-3.3.1 and AI-3.3.2.* A checkpoint a researcher wants to reuse or share is promoted through a merge request, which a second ML engineer approves. The promote job builds the reference record from the experiment's MLflow run, admits the checkpoint like any other model, and signs it with the dev/test key. The record's digest is in the signature, so verification shows which experiment produced it. Only promoted checkpoints are signed, never every save. The training submit job's base gate admits a starting checkpoint with one of three proven origins: an external checkpoint with verified provenance, a signed reference model, or a signed training run. It refuses everything else by default. The signed job definition must declare the base model's file digests, and the training entry point re-hashes the mounted files against them before the job's code loads them.
+
+**Annotations.** *Traces to AI-2.2.1 and AI-2.2.2.* Training labels come from three sources only, recorded in the [annotation source register](https://github.com/jessestarkey/Kestrel/blob/main/infra/catalog/annotation-sources.yaml): the Data Team's cleared annotators, analyst corrections, and model corrections the IL6 enclave releases over F13. Each submission is authenticated to its source, either a person's Entra sign-in or the IL6 release record. KESTREL uses no outside labeling service, and a future one would be assessed as a supplier first. The Data Team lead and the ML Team lead review the sources each year. Every batch is audited before it may join a snapshot. Ten percent of its items are labeled twice and two percent carry known gold answers. The batch is held when annotators agree on less than 85 percent of shared items, or when an annotator scores below 90 percent on gold items. It is also held when its class distribution moves more than 0.10 from the baseline, since a label-flipping attempt large enough to matter also moves class balance. The failing items go back for relabeling.
+
+**Snapshots and lineage.** *Traces to AI-2.4.1 and AI-2.4.2.* Every run reads a lakeFS snapshot named by its commit, never a tag, since a tag can be replaced. The [snapshot register](https://github.com/jessestarkey/Kestrel/blob/main/infra/catalog/snapshots.yaml) keeps each snapshot on a protected branch, so garbage collection keeps its objects and no write or commit can change it. The snapshot job computes KESTREL's own content hash over every object's path and digest, and writes it with the pipeline run into the commit's metadata. It also adds a signed provenance ledger entry naming the run, the records, and the hash. A snapshot is kept while any model in service, or one a fielded system can roll back to, names it in its AI-BOM, as DMP row 7 sets. Lineage is recorded as it happens, from snapshot records and AI-BOMs. It answers on the day which data a fielded model came from, and which models a suspect source, record, snapshot, or base model reached.
+
+**Offline packages.** *Traces to AI-8.13.1 and AI-8.13.2.* A model bound for a disconnected destination travels as one ORAS package. The package holds its weights, configuration, preprocessing assets, version, AI-BOM, model card, and certification record, with a manifest of each file's SHA-384 digest. The package job signs the manifest with the dev/test key, and an edge package is counter-signed with the fleet key after Certification to Field. No public key travels inside a package. Each destination verifies the signatures it requires against keys pinned through the approved key import, then every digest, before any member loads, and at every load. It refuses rather than warns, and refuses everything when a pin is absent. Each pin's rotation date is set at import, and a check fails one due within 60 days with no re-pin scheduled.
 
 ---
 

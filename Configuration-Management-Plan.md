@@ -15,8 +15,8 @@ This plan sets how KESTREL's components are built, changed, hardened, protected,
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| CMP Version | 1.7 |
-| Date | 2028-09-11 |
+| CMP Version | 1.8 |
+| Date | 2028-09-29 |
 | Prepared By | Platform Team lead, with Fleet Operations for the OT and legacy sections and IT Operations for maintenance, reviewed by the Security Team |
 | Approved By | Configuration Control Board, chaired by the chief engineer |
 | Source SADD Version | 1.0 |
@@ -58,6 +58,7 @@ This plan sets how KESTREL's components are built, changed, hardened, protected,
 | 1.5 | 2028-08-05 | Platform Team lead, with the Security Team | Added the tag value policy to Section 1, the service restriction policy to Section 6, and outbound TLS inspection to Section 8. Extended the approved PPS baseline with drift comparison and yearly recertification |
 | 1.6 | 2028-08-24 | Platform Team lead, with the Security Team | Added decommissioning and orphan rules to Section 3, configuration monitoring to Section 4, and finding dispositions to Section 6. Added sensor placement and signature tuning to Section 11, and DNS threat defense to Section 12 |
 | 1.7 | 2028-09-11 | Platform Team lead, with the Security Team | Added the retention of alert records to Section 13 |
+| 1.8 | 2028-09-29 | Platform Team lead, with the Security Team | Added time drift monitoring and timestamp formats to Section 15 |
 
 ---
 
@@ -233,7 +234,7 @@ A deleted vault key or secret stays recoverable for 90 days, and purge protectio
 
 It also fails on any asset in the inventory export without an end-of-support date, since the forecast cannot see that asset.
 
-**Staying past support.** A component authorized to stay in service after its support ends has its justification, offsetting controls, end date, and approving authority recorded in the register. The authority is a risk acceptance under the [Risk Acceptance Process](Risk-Acceptance-Process), whose ladder sets who decides, or a CCSD tailoring action the AO approved. The forecast reads the acceptance through `acceptances.py`, so the authorization lapses with it. The payload processing workstation is the known case under CCSD tailoring action 3, replaced by 2028-12-31, and it connects only if the AO re-dates that action. The forecast's first run found a second one: Ansible Automation Platform's database runs PostgreSQL 15, past its community end of life on 2027-11-11. It moves with the next platform upgrade by 2028-09-30, under risk acceptance ACC-2028-004, which was extended on 2028-06-27 when the upgrade slipped from 2028-06-30.
+**Staying past support.** A component authorized to stay in service after its support ends has its justification, offsetting controls, end date, and approving authority recorded in the register. The authority is a risk acceptance under the [Risk Acceptance Process](Risk-Acceptance-Process), whose ladder sets who decides, or a CCSD tailoring action the AO approved. The forecast reads the acceptance through `acceptances.py`, so the authorization lapses with it. The payload processing workstation is the known case under CCSD tailoring action 3, replaced by 2028-12-31, and it connects only if the AO re-dates that action. The forecast's first run found a second one: Ansible Automation Platform's database runs PostgreSQL 15, past its community end of life on 2027-11-11. It moves with the next platform upgrade by 2028-12-31, under risk acceptance ACC-2028-004, which the AO extended on 2028-09-26 when the upgrade slipped again.
 
 ---
 
@@ -778,7 +779,7 @@ These procedures cover maintenance of every KESTREL IT asset at the data center 
 
 ## 15. Audit and Accountability Procedures
 
-*Traces to DE-2.1.6, DE-2.2.2, DE-3.3.1 to DE-3.3.3, and DE-3.4.1 to DE-3.4.3.*
+*Traces to DE-2.1.6, DE-2.2.2, DE-3.3.1 to DE-3.3.3, and DE-3.4.1 to DE-3.4.5.*
 
 These procedures carry out the audit and accountability policy the program manager issues, across every logging outcome. The Security Team owns them and reviews them each year, and after any change to the logging platform.
 
@@ -799,6 +800,16 @@ These procedures carry out the audit and accountability policy the program manag
 - Cloud workloads take the host's time from Azure.
 
 The network devices, the management controllers, and the ground segment are not yet set, and the register names when each joins. A [check](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/check_time.py) holds the register to the rule base, the segment plan, and the inventory.
+
+**Watching for drift.** *Traces to DE-3.4.5.* No host's clock may drift more than 500 ms from KESTREL's time servers. The tolerance comes from what correlation needs. The closest-spaced events KESTREL correlates, such as a sign-in and the action it enables, are often under a second apart. Two hosts each within half a second of the servers differ by at most a second. Each side measures its own drift:
+
+- Every RHEL host's chrony logs each clock update with its offset, and Splunk reads that log.
+- Every Windows host runs an offset probe every 15 minutes, which measures against both servers with w32tm and writes the result where Splunk reads it.
+- Cloud workloads keep the provider's time, which KESTREL cannot probe. A cloud record stamped more than 1,000 ms after Splunk indexed it came from a fast clock, and that raises a finding.
+
+A host beyond the tolerance, or one that has sent no measurement for 48 hours, raises a finding for the Platform Team member on operations duty, who restores its sync path within the business day. The 48 hours outlast chrony's longest polling interval, about 18 hours, so a healthy host is never called silent. The [time register](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/time.yaml) holds the tolerances, and the check fails if the detections use any other.
+
+**Timestamp format.** *Traces to DE-3.4.4.* Every record must carry UTC or an explicit offset, so events from different zones sort correctly across daylight-saving changes. The [timestamp register](https://github.com/jessestarkey/Kestrel/blob/main/infra/splunk/timestamps.yaml) records each source's format. A source that writes time with no zone, such as rsyslog's default file format or a firewall's syslog, has its device clock set to UTC, and Splunk reads its records as UTC at ingest. Local time with no offset is never accepted. KESTREL requires sub-second timestamps, and the register flags each source that records only whole seconds with the reason it is accepted. The indexers apply the same parsing as the forwarders, since they parse what the universal forwarders send. A detection raises a finding whenever Splunk cannot read a source's timestamp.
 
 **Reviewing it.** The detections in Splunk Enterprise Security review records as they arrive, and analysts work each finding from its queue. Log source health is checked every 5 minutes, under the Continuous Monitoring Plan.
 
@@ -883,7 +894,7 @@ Each item below is living data that a system loads or checks, kept where its too
 
 **Circulated To:** the Platform Team, IT Operations, Fleet Operations, the Security Team, every team lead, and the CSSP.
 
-**Approval Date:** 2028-09-11.
+**Approval Date:** 2028-09-29.
 
 **Stored In:** KESTREL's Confluence, in the governance space, which only KESTREL's staff and the CSSP can read. The page's version history is the record of each revision.
 
