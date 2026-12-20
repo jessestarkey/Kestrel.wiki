@@ -17,8 +17,8 @@ This plan governs how KESTREL responds to an adversary, from declaring an incide
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| IRP Version | 1.7 |
-| Date | 2028-10-18 |
+| IRP Version | 1.8 |
+| Date | 2028-11-06 |
 | Prepared By | KESTREL ISSM, with Fleet Operations, the ML Team, the CSSP, the PSO, and program counsel |
 | Approved By | Configuration Control Board, chaired by the chief engineer, for the interim IRP |
 | Source SADD Version | 1.0 |
@@ -39,6 +39,7 @@ This plan governs how KESTREL responds to an adversary, from declaring an incide
 | 1.5 | 2028-09-11 | KESTREL ISSM | Recorded the first annual review. Added business impact ratings, the lost aircraft type, and the response runbooks to Section 2, and CSSP advisories and assistance to Section 8 |
 | 1.6 | 2028-09-29 | KESTREL ISSM | Added provider security contacts to Section 3, the actions taken before an analyst reads a finding to Section 5, and exercises and the improvement register to Section 7 |
 | 1.7 | 2028-10-18 | KESTREL ISSM | Rewrote declaring an incident and added investigating an incident to Section 2, and added the asset containment dispositions to Section 5 |
+| 1.8 | 2028-11-06 | KESTREL ISSM | Added production host isolation with Defender XDR and endpoint response by device group to Section 5 |
 
 **Handling.** This plan would help an adversary who obtained it, since it names who acts, how fast, and through which channels. It is marked CUI and kept in a restricted space in KESTREL's Confluence, readable only by the circulation list under Approval and editable only by the ISSM and the ISSOs. Printed copies are not made. Confluence's audit log records every view and change, and a copy exported for the CSSP travels only over the encrypted channel in its service agreement.
 
@@ -209,7 +210,7 @@ A false positive goes back to the Security Team, who tune the detection or its t
 
 ## 5. Containment Authorities
 
-*Traces to NE-2.7.8, RS-3.1.3, RS-3.3.1, and RS-3.3.2.*
+*Traces to DI-5.5.3 to DI-5.5.5, NE-2.7.8, RS-3.1.3, RS-3.3.1, and RS-3.3.2.*
 
 **Before an analyst reads a finding.** *Traces to DE-3.1.4.* Every finding Splunk Enterprise Security raises goes to Splunk SOAR. The triage playbook for the finding's severity may enrich, tag, open a triage request, join a repeat to the first finding, and page the on-call analyst. Those actions change no system, so they run under the first row below. The [automation register](https://github.com/jessestarkey/Kestrel/blob/main/infra/splunk/automation.yaml) lists them, and a check holds every detection to it. Fleet and ground segment findings take no automated action at all.
 
@@ -219,12 +220,23 @@ A false positive goes back to the Security Team, who tune the detection or its t
 |---|---|---|
 | Enrich an alert, open a ticket, or send a notification | None | Unattended |
 | Isolate a host outside production with Defender XDR | Low | Unattended |
+| Isolate a production host with Defender XDR | High | Security Team approval in the playbook |
 | Move a cloud workload into a Panorama quarantine policy | High | Security Team approval in the playbook |
 | Move a data center host into an ACI quarantine endpoint group | High | Security Team approval in the playbook |
 | Disable an account and revoke its sessions in Entra ID and Defender XDR | High | Security Team approval in the playbook |
 | Suspend a workload or AI agent identity | High | Security Team approval in the playbook |
 
 An approval request carries the incident record and the action requested. The on-call ISSO or the ISSM decides within 15 minutes for severity 1 and within 1 hour otherwise. The decision is recorded before the action runs. If nobody answers in time, the action stays held, unless the CSSP judges the incident cannot wait. The CSSP may then run the playbook on its own authority, which pages the Security Team at once. The Security Team reviews or reverses every CSSP run by the next business day.
+
+**Endpoint response.** *Traces to DI-5.5.3 to DI-5.5.5.* Responders act on hosts in Defender XDR, under the device groups the [endpoint response baseline](https://github.com/jessestarkey/Kestrel/blob/main/infra/endpoint/response.yaml) (`infra/endpoint/response.yaml`) defines. Each host carries a tag that places it in one of three groups, and each group sets who acts there and what a playbook may do.
+
+| Device group | Who acts | Automated investigation | Playbook isolation |
+|---|---|---|---|
+| KESTREL Tier 0 | The Tier 0 administrators, from a privileged access workstation, at the incident lead's direction | Recommends only | Never |
+| KESTREL Production | The EDR Responders | Remediates after Security Team approval | After Security Team approval |
+| KESTREL Non-Production | The EDR Responders | Remediates on its own | Unattended |
+
+A device with no tag lands in Ungrouped devices, which is treated as Tier 0 until the Platform Team tags it. Before any playbook isolates a host, a guard reads the host's device group and its containment disposition below, and refuses Tier 0, an ungrouped device, or a prohibited asset. Isolation keeps the host's connection to the Defender service, so responders can still investigate it. Microsoft releases an isolation on its own after seven days, so Splunk raises one at six days, and the incident lead renews or releases it. A host is released when eradication is confirmed on the incident record, a full scan after eradication is clean, and its owning team agrees. Every live response session's command log is saved to the incident record before the session closes.
 
 **Asset dispositions.** *Traces to RS-3.3.1, and closes PLAT-1219.* Each asset in a mission-essential or mission-critical system has a containment disposition, agreed in advance by its owning team and the Security Team. Automatic means SOAR may isolate it unattended, which this section allows only outside production. Approval means SOAR isolates it after the approver below agrees. Prohibited means no playbook isolates it, and responders use the manual containment named instead. The [containment register](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/containment.yaml) holds each disposition and its reason, and the inventory sync writes it to the asset's record in Assets. Enrichment then copies it onto the incident record, so the approver reads it beside the action requested.
 
