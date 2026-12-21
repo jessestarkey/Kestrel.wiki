@@ -17,8 +17,8 @@ This plan governs how KESTREL responds to an adversary, from declaring an incide
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| IRP Version | 1.9 |
-| Date | 2028-11-24 |
+| IRP Version | 1.10 |
+| Date | 2028-12-13 |
 | Prepared By | KESTREL ISSM, with Fleet Operations, the ML Team, the CSSP, the PSO, and program counsel |
 | Approved By | Configuration Control Board, chaired by the chief engineer, for the interim IRP |
 | Source SADD Version | 1.0 |
@@ -41,6 +41,7 @@ This plan governs how KESTREL responds to an adversary, from declaring an incide
 | 1.7 | 2028-10-18 | KESTREL ISSM | Rewrote declaring an incident and added investigating an incident to Section 2, and added the asset containment dispositions to Section 5 |
 | 1.8 | 2028-11-06 | KESTREL ISSM | Added production host isolation with Defender XDR and endpoint response by device group to Section 5 |
 | 1.9 | 2028-11-24 | KESTREL ISSM | Rewrote evidence handling and forensics in Section 4, and added fleet containment with its approval routing and runbook to Section 5 |
+| 1.10 | 2028-12-13 | KESTREL ISSM | Added the response team register to Section 1, severity and paging to Section 2, reporting and disclosure to Section 3, the SOAR playbooks to Section 5, and the spillage register to Section 6 |
 
 **Handling.** This plan would help an adversary who obtained it, since it names who acts, how fast, and through which channels. It is marked CUI and kept in a restricted space in KESTREL's Confluence, readable only by the circulation list under Approval and editable only by the ISSM and the ISSOs. Printed copies are not made. Confluence's audit log records every view and change, and a copy exported for the CSSP travels only over the encrypted channel in its service agreement.
 
@@ -67,17 +68,21 @@ This IRP covers every component inside KESTREL's authorization boundary. That in
 | Flight authority | Fleet Operations' operations lead, or the shift lead at the operating site | Approves any action that touches a station, launch equipment, or a datalink, under Section 5 |
 | Shutdown authority | The program manager | Approves taking a mission service offline, on the incident lead's recommendation |
 
-**On-call coverage.** One security analyst is on call at all times on a weekly rotation. Jira Service Management reaches the analyst through the paging service. An ISSO backs up the analyst, and the ISSM is the next step. The CSSP monitors around the clock, so it covers the minutes before the on-call analyst responds.
+The [response team register](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/team.yaml) (`infra/response/team.yaml`) holds these roles, the responders who fill them, and the rest of this section as data. A check holds it to this table, the appointment register, the training register, and the paging routes in Section 2.
 
-**Escalation.** A severity 1 or 2 incident also pages the ISSM and the affected team's lead. An AI incident of severity 1 or 2 goes to the AI/ML Governance Review Board within one business day. The board decides whether the use case keeps running and whether its certification stands. An AI incident carries no reporting duty beyond Section 3, unless it exposes personal information or partner data.
+**On-call coverage.** One security analyst is on call at all times on a weekly rotation among the four analysts. The paging service reaches the analyst, under Section 2's paging routes. The three ISSOs stand a weekly backup rotation, and the ISSM is the next step. The CSSP monitors around the clock, so it covers the minutes before the on-call analyst responds. Each facility has at least its minimum number of responders who can be admitted to it. That minimum is two at the alternate site and at each operating site, where Fleet Operations also acts under Section 5.
 
-**Resourcing.** The Security Team staffs two ISSOs and four security analysts, enough for the on-call rotation and its backup. Every responder trains on KESTREL's tools and runbooks before joining the rotation, then again each year. Training uses simulated incidents in the exercise environment. The program manager funds the CSSP agreement, Splunk Enterprise Security, Splunk SOAR, and the paging service through the program budget. The program manager's endorsement of this staffing is a standing commitment, reviewed with this plan each year.
+**Escalation.** An unacknowledged page goes from the on-call analyst to the on-call ISSO, then to the ISSM. The ISSM brings in the program manager when a mission service may go offline, or when a severity 1 page stays unanswered for two windows. A severity 1 or 2 incident also pages the ISSM and the affected team's lead. An AI incident of severity 1 or 2 goes to the AI/ML Governance Review Board within 1 business day. The board decides whether the use case keeps running and whether its certification stands. An AI incident carries no reporting duty beyond Section 3. However, it triggers the privacy office's obligation when it exposes personal information, the partner obligation when it reaches a partner, and the vendor obligation when the foundation model provider reports a compromise.
+
+**Training.** Every responder takes the training module for their role before joining a rotation, then again each year. There are four modules: leading an incident, triage and investigation on call, AI incidents, and fleet incidents. Each runs as a simulated incident in the exercise environment, which is the Platform Dev/Test spoke and the non-production device group. Exercise pages reach the trainee alone, never a live rotation. The modules are delivered through the Security Roles at KESTREL curriculum, so a lapse suspends the person's access under the training procedures. Each module records the runbooks it uses, and a check fails a module older than any of them, so a revised runbook revises its training.
+
+**Resourcing.** The Security Team staffs three ISSOs and four security analysts, enough for the on-call rotation and its backup. The program manager funds the CSSP agreement, Splunk Enterprise Security, Splunk SOAR, Jira Service Management, and the paging service through the program budget. The program manager's endorsement of this staffing is a standing commitment, reviewed with this plan each year. A departure that takes the staffing below these numbers revises this plan.
 
 ---
 
 ## 2. Incident Classification, Severity, and Escalation Triggers
 
-*Traces to RS-2.4.1, RS-2.5.1, RS-2.5.2, DE-1.7.3, and DA-1.4.3.*
+*Traces to RS-1.5.1, RS-1.5.2, RS-2.4.1, RS-2.5.1 to RS-2.5.3, DE-1.7.3, and DA-1.4.3.*
 
 **Asset mission criticality.** *Traces to RS-2.4.1.* Each asset carries a mission-criticality tag in Jira Service Management Assets, set from the business impact analysis. The rating is the worse of what the asset's loss and a wrong or compromised output would do. The [business impact classification register](https://github.com/jessestarkey/Kestrel/blob/main/infra/inventory/criticality.yaml) (`infra/inventory/criticality.yaml`) rates every system in the backup coverage baseline and every data store in the data catalog, and names the team accountable for each rating. Applications and models carry their ratings on their own records.
 
@@ -92,7 +97,7 @@ This IRP covers every component inside KESTREL's authorization boundary. That in
 
 The threat models and the VPMP use the same ratings. The Contingency Plan uses recovery objectives instead, which come from outages alone.
 
-**Severity.** Splunk Enterprise Security computes severity from four inputs. They are the asset's mission criticality, the sensitivity of the data at risk, the incident's scope, and whether it can affect an aircraft. The highest input sets the floor.
+**Severity.** *Traces to RS-2.5.1.* Severity is computed from four inputs. They are what happened to the asset, given its mission criticality, the sensitivity of the data at risk, the incident's scope, and whether it can affect an aircraft. Each input sets a floor, and the most severe floor wins. An incident reaching more than one owning team's systems, or the identity provider, is at least severity 2. The [severity model](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/severity.yaml) (`infra/response/severity.yaml`) holds the floors, and [`severity.py`](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/severity.py) computes the result. The Splunk SOAR step that declares an incident runs it, so every record is scored the same way on every shift. The record keeps each input and floor, so anyone can see how its severity was reached. A check scores each statement in the table below and fails if the model disagrees with it.
 
 | Severity | Any of these | Acknowledge within | Paging route |
 |---|---|---|---|
@@ -102,6 +107,10 @@ The threat models and the VPMP use the same ratings. The Contingency Plan uses r
 | 4 | A policy violation with no compromise | Next business day | Security Team queue |
 
 A detection the analyst cannot yet confirm is scored one level lower until it is confirmed. Any responder may raise a severity. Only the incident lead may lower one, and the reason is recorded on the incident record.
+
+**Paging.** *Traces to RS-1.5.1, RS-1.5.2, and RS-2.5.3.* Each severity selects its paging route with no one deciding each time. The [notification register](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/notification.yaml) (`infra/response/notification.yaml`) holds each route, its channels, and its escalation, and the paging service is configured from it. Splunk SOAR pages from the data center over F29, the only path the rule base admits to the paging service. A page reaches each person by push and text message, then by voice call after half its window. An unacknowledged page is sent again and escalates to the next step on its own. A severity 1 page escalates to the program manager after 15 minutes, and a severity 2 page to the ISSO rotation after 30. After two windows the CSSP's watch officer calls the on-call analyst on the secure phone. A page carries only the incident ID and severity, which [`page.py`](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/page.py) enforces.
+
+No incident moves by mail. Splunk SOAR opens the record through Jira Service Management's API, and mail intake on the Security Incidents queue is off. When the service desk cannot open the record, or the circuits to the cloud are down, SOAR pages at once under its own container ID. The record takes that ID when the service desk returns. Splunk raises a finding when a handoff to the service desk fails, or when a page cannot reach the paging service.
 
 **AI incident types.**
 
@@ -118,7 +127,7 @@ A detection the analyst cannot yet confirm is scored one level lower until it is
 | Foundation model compromise | The provider reports a compromise of the deployment KESTREL uses | 2 |
 | Lost aircraft | An aircraft is lost with its onboard model and datalink module, which are treated as exposed | 1 |
 
-Each type has its runbook in the [Incident Response Runbooks](Incident-Response-Runbooks), and a check fails if a type here has none.
+*Traces to RS-2.5.2.* Each type has its runbook in the [Incident Response Runbooks](Incident-Response-Runbooks), and a check fails if a type here has none. The severity model records each type's runbook, the outcomes that detect it, and the conditions that raise its severity. The Security Incidents queue's AI incident type field lists these types and no others, so an AI-flagged record is classified the same way on every shift.
 
 **Declaring an incident.** *Traces to RS-2.1.1 to RS-2.1.3.* The Splunk SOAR triage playbook that enriches a finding also opens its incident record in Jira Service Management's Security Incidents queue. It does so when the finding meets any of the criteria below, and otherwise opens a triage request. The [automation register](https://github.com/jessestarkey/Kestrel/blob/main/infra/splunk/automation.yaml) (`infra/splunk/automation.yaml`) holds the criteria, the fields, and their sources.
 
@@ -134,7 +143,7 @@ The incident record is the master for state, owner, and closure. The ES notable,
 
 **Investigating an incident.** *Traces to RS-2.2.1 to RS-2.2.3.* Findings that name one entity inside their severity's suppression window join one record, and a repeat of one detection raises the record's count rather than opening another. A Defender XDR or Defender for Cloud incident with matching entities joins the open record as well. Only the incident lead splits a record. Responders investigate from the KESTREL Investigation Workbench in Splunk Enterprise Security, which shows an entity's records from every index on one UTC clock and what it reached. Each runbook names the [query sets](https://github.com/jessestarkey/Kestrel/blob/main/infra/splunk/investigation.yaml) it opens first, and each query also runs from the search bar as a macro. A result set that a finding or decision rests on is exported with its search text and job ID to the incident's folder in the evidence store. Its SHA-256 hash goes on the record under Section 4. Where the default logging cannot answer a question, the incident lead asks the component's owner to raise it, which the owner does within 60 minutes. The owner returns it to baseline at closure, and a record with a raise still open cannot close. A raise on a fleet or ground segment system goes to the vendor through Fleet Operations, who must concur.
 
-**Network and OT anomalies.** The CSSP triages a network or OT anomaly first. Platform Team network engineers adjudicate IT anomalies, and Fleet Operations' OT maintainers adjudicate ground segment ones. The adjudicator saves the Corelight or Nozomi capture to the incident record before the sensor buffer rolls. An anomaly becomes an incident when any of these holds:
+**Network and OT anomalies.** *Traces to DE-1.7.3.* The CSSP triages a network or OT anomaly first, within 30 minutes, and calls its adjudicator. Platform Team network engineers adjudicate IT anomalies, and Fleet Operations' OT maintainers adjudicate ground segment ones, since only they know whether a conversation had an operational reason. The adjudicator saves the Corelight, firewall, or Guardian capture to the triage request at triage, before the sensor buffer rolls, not at escalation. The [anomaly triage record](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/anomaly-triage.yaml) (`infra/response/anomaly-triage.yaml`) names the detections, the adjudicators, and each capture with how long its sensor holds it. An anomaly becomes an incident when any of these holds:
 
 - The adjudicator confirms it as malicious.
 - It stays unexplained four hours after triage on a mission-critical asset, or one business day on any other.
@@ -160,7 +169,7 @@ A false positive goes back to the Security Team, who tune the detection or its t
 
 ## 3. Reporting, Notification, and External Communications
 
-*Traces to RS-1.4.1, RS-1.4.2, RS-1.6.1, RS-1.6.2, and RS-1.6.4.*
+*Traces to RS-1.4.1, RS-1.4.2, RS-1.6.1 to RS-1.6.3, and RS-1.6.4.*
 
 | Obligation | Trigger | Deadline from discovery | Who reports | How |
 |---|---|---|---|---|
@@ -173,7 +182,11 @@ A false positive goes back to the Security Team, who tune the detection or its t
 | DC3 | A performer laptop holding KESTREL source code is involved | 72 hours, under DFARS 252.204-7012 | The performer | The DIBNet portal |
 | Vendor | The incident involves a vendor's product | When the incident lead decides the vendor is needed | The ISSM | The vendor's support agreement |
 
-**What may be disclosed.** A vendor learns only what it needs to fix its product, and never CUI about KESTREL's missions. A partner nation learns what its agreement allows, cleared by the foreign disclosure officer. Nothing classified is disclosed through any KESTREL channel.
+Each deadline runs from the incident's discovered time, which the record carries from the moment it opens, never from declaration or containment. The [reporting register](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/reporting.yaml) (`infra/response/reporting.yaml`) holds each row with its authority, approver, template, and channel, and a check holds it to this table. [`reporting.py`](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/reporting.py) lists the reports an incident owes and when each is due. The incident lead runs it at declaration and whenever the severity or scope changes.
+
+**What may be disclosed.** The PSO and program counsel decided these rules in advance, so nobody decides them under a deadline. A vendor learns only what it needs to fix its product, namely the product and version, the indicators that touch it, and the behavior seen. It never learns CUI about KESTREL's missions or anything about other vendors' products. A partner nation learns what its agreement allows, cleared by the foreign disclosure officer for each notice. Nothing classified is disclosed through any KESTREL channel.
+
+**Working with a vendor.** *Traces to RS-1.6.3.* When a vendor's product was the entry vector or is otherwise involved, the ISSM opens a vendor coordination record linked to the incident record. The ISSM and the vendor agree the joint investigation's scope, exchange indicators through the vendor's support agreement, and agree a dated eradication or patch commitment. The record closes when Exploited-Vulnerability Closure Verification confirms the fix, and the vendor's conduct becomes a finding in the supplier register. A vendor that misses its date goes to the contracting officer and the program manager, and the incident lead decides interim containment.
 
 **Who speaks for the program.** Only the program manager speaks for KESTREL outside the reporting chain. The program office's public affairs officer reviews each statement first. No responder speaks to the press or posts about an incident.
 
@@ -235,7 +248,7 @@ Each entry carries the hash of the entry before it, so an edited, removed, or re
 
 ## 5. Containment Authorities
 
-*Traces to DI-5.5.3 to DI-5.5.5, NE-2.7.8, RS-3.1.3, and RS-3.3.1 to RS-3.3.3.*
+*Traces to DI-5.5.3 to DI-5.5.5, NE-2.7.8, RS-3.1.1 to RS-3.1.3, and RS-3.3.1 to RS-3.3.3.*
 
 **Before an analyst reads a finding.** *Traces to DE-3.1.4.* Every finding Splunk Enterprise Security raises goes to Splunk SOAR. The triage playbook for the finding's severity may enrich, tag, open a triage request, join a repeat to the first finding, and page the on-call analyst. Those actions change no system, so they run under the first row below. The [automation register](https://github.com/jessestarkey/Kestrel/blob/main/infra/splunk/automation.yaml) lists them, and a check holds every detection to it. Fleet and ground segment findings take no automated action at all.
 
@@ -251,7 +264,11 @@ Each entry carries the hash of the entry before it, so an edited, removed, or re
 | Disable an account and revoke its sessions in Entra ID and Defender XDR | High | Security Team approval in the playbook |
 | Suspend a workload or AI agent identity | High | Security Team approval in the playbook |
 
-An approval request carries the incident record and the action requested. The on-call ISSO or the ISSM decides within 15 minutes for severity 1 and within 1 hour otherwise. The decision is recorded before the action runs. If nobody answers in time, the action stays held, unless the CSSP judges the incident cannot wait. The CSSP may then run the playbook on its own authority, which pages the Security Team at once. The Security Team reviews or reverses every CSSP run by the next business day.
+An approval request carries the incident record, the action requested, its target, and the target's containment disposition. The on-call ISSO or the ISSM decides within 15 minutes for severity 1 and within 1 hour otherwise. The decision is recorded before the action runs. If nobody answers in time, the action stays held, unless the CSSP judges the incident cannot wait. The CSSP may then run the playbook on its own authority, which pages the Security Team at once. The Security Team reviews or reverses every CSSP run by the next business day, and Splunk raises a run still unreviewed after a day.
+
+**The playbooks.** *Traces to RS-3.1.1 to RS-3.1.3.* Each containment playbook automates the SOAR steps of one runbook, in the runbook's order, and the [playbook register](https://github.com/jessestarkey/Kestrel/blob/main/infra/splunk/playbooks.yaml) (`infra/splunk/playbooks.yaml`) lists them. A playbook carries the IRP version its runbook was last reviewed against, so a revised runbook fails a check until its playbook is revised with it. A playbook starts from the incident's SOAR container, which a correlated finding raised. Only the Containment Operators and the CSSP Containment Operators may run one. Every step, including one that waits or is refused, writes its action, target, approver, and result to the incident record. An automated containment can therefore be reconstructed from the record alone.
+
+The class of an action follows the table above. It depends on the target's asset class and the action's consequence, not on the action's name, so the same isolation runs unattended outside production and waits for approval inside it. Before an action that can disrupt a system, a guard refuses what no playbook may touch. The host guard refuses Tier 0 and ungrouped hosts, and the [workload guard](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/workload_guard.py) refuses an asset the containment register prohibits. The [identity guard](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/identity_guard.py) refuses break-glass and Tier 0 accounts, SOAR's own identities, and any service principal SOAR does not own. Each identity SOAR calls a platform with holds only the permissions its actions need. Splunk raises any step of the high class that ran with no approval recorded, unless the CSSP ran it under its own authority.
 
 **Endpoint response.** *Traces to DI-5.5.3 to DI-5.5.5.* Responders act on hosts in Defender XDR, under the device groups the [endpoint response baseline](https://github.com/jessestarkey/Kestrel/blob/main/infra/endpoint/response.yaml) (`infra/endpoint/response.yaml`) defines. Each host carries a tag that places it in one of three groups, and each group sets who acts there and what a playbook may do.
 
@@ -295,6 +312,7 @@ A device with no tag lands in Ungrouped devices, which is treated as Tier 0 unti
 | gs-spares-nios-01 | Prohibited | The operations lead or the shift lead at that site | Fleet Operations runs procedure MC-8 of the manual containment runbook, under the airborne rule in IRP Section 5 |
 | gs-spares-nios-02 | Prohibited | The operations lead or the shift lead at that site | Fleet Operations runs procedure MC-8 of the manual containment runbook, under the airborne rule in IRP Section 5 |
 | gs-bench-guardian-01 | Prohibited | The operations lead or the shift lead at that site | Fleet Operations runs procedure MC-8 of the manual containment runbook, under the airborne rule in IRP Section 5 |
+| gs-bench-ise-01 | Prohibited | The operations lead or the shift lead at that site | Fleet Operations runs procedure MC-8 of the manual containment runbook, under the airborne rule in IRP Section 5 |
 
 **Ending remote sessions.** The Security Team can end any remote session within 15 minutes of deciding to. The ISSO on call or the ISSM approves, under the same timings as a playbook approval. A Platform Cloud Administrator then activates Contributor on the VDI spoke through PIM and runs [`end_sessions.py`](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/end_sessions.py) from a privileged access workstation. It works in two ways:
 
@@ -330,9 +348,21 @@ Cutting a conduit holds any flight plan queued on F34, so it needs the operation
 
 ## 6. Classified Data Spillage Notification
 
-*Traces to RS-3.5.4.*
+*Traces to RS-3.5.1, RS-3.5.2, RS-3.5.3, and RS-3.5.4.*
 
-A spill is classified information found on a KESTREL system. The likeliest path is a high-to-low product carrying classified content, which KESTREL's content and marking checks catch. Another is classified text pasted into a language model prompt. Spill reporting runs separately from Section 3, on the deadlines security policy sets.
+A spill is classified information found on a KESTREL system. The likeliest path is a high-to-low product carrying classified content, which KESTREL's content and marking checks catch. Another is classified text pasted into a language model prompt. Spill response runs separately from Section 3's incident reporting, on the deadlines security policy sets. The [spillage register](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/spillage.yaml) holds where copies can travel and what each team does, and a check in the Validate infrastructure workflow holds this section to it.
+
+**Who is accountable.** Each role below is held by position, so the response does not wait on a name.
+
+| Role | Held by |
+|---|---|
+| Leads the response and traces every copy | ISSM |
+| Directs the sanitization method and receives every report | PSO |
+| Determines the classification | The original classification authority |
+| Releases held copies and accounts, with the PSO | The AO |
+| Sanitize their own copies | The Data Team, Platform Team, ML Team, IT Operations, Fleet Operations, Mission Team 1, and the Security Team |
+
+**Reporting.**
 
 | Who is told | By whom | Deadline from discovery | Path |
 |---|---|---|---|
@@ -341,11 +371,15 @@ A spill is classified information found on a KESTREL system. The likeliest path 
 | The AO | The ISSM | 4 hours, or sooner if the PSO directs | Secure phone, or the parent organization's classified network |
 | The original classification authority | The PSO | As the PSO directs | The PSO's own channel |
 | The CSSP | The ISSM | 4 hours | Secure phone |
-| The IL6 enclave's owner, when the spill came through a high-to-low product | The ISSM | 4 hours | The enclave's security office, by secure phone |
+| The IL6 enclave's owner, when the spill came through a high-to-low product | The ISSM | 1 hour, under the interconnection agreement | The enclave's security office, by secure phone |
 
 No spill report travels over a KESTREL system or the Microsoft 365 DoD tenant, since either may hold the spilled content. Reports name the incident ID and never restate the classified content.
 
-The ISSM leads the spill response and traces every copy. The Data Team, Platform Team, ML Team, IT Operations, and Fleet Operations each sanitize their own copies. Every affected copy stays held until the PSO and the AO release it.
+**Scoping.** The ISSM traces every copy from where the spill landed, using `infra/response/spill_trace.py`. The tool walks the register's copy classes from the landing class to every class a copy can flow into. It names each class's owner, how to trace it, and how to hold it. For a spill in training data, it also lists every model version trained on an affected record, from the lineage records. A copy can reach the data lake, training snapshots, models trained on them, onboard models, index entries and embeddings, prompt and response logs, and backups at every site. The CSSP's retained telemetry and the IL6 enclave's copies sit outside the boundary, so the ISSM reports the spill to their owners. Until the original classification authority decides, scoping assumes the highest classification the finder reported.
+
+**Containment.** Each owning team first stops replication, so the copy count stops growing. Backup copy jobs, zone replication, synchronization clients, and mail forwarding pause for the affected systems. The team then suspends the accounts and access paths that reached the spill, rather than deleting them, so the exposure record the PSO needs survives. An aircraft carrying an affected model is held only once it is on the ground, never in flight. Every held copy and account stays held until the PSO and the AO release it.
+
+**Sanitization.** The PSO directs the method for each copy, and the register records the method KESTREL proposes for each kind of media. Flash-backed media, such as aircraft storage modules and workstation drives, is destroyed. Cloud copies are cryptographically erased: clean content moves to a new key, and the old key is destroyed. A copy caught in a locked backup is sanitized by destroying that backup set's key, under the KMP, since retention lock prevents its deletion. Other disk copies are deleted with every version and then purged. A second member of the owning team, or the ISSO, verifies each action, and the incident record holds its method, media, serial, performer, and verifier. Affected people keep working from clean replacements, such as a fresh VDI desktop, spare storage modules, or the last certified model that no affected snapshot reaches.
 
 ---
 

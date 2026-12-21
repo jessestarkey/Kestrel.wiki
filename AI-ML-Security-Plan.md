@@ -15,8 +15,8 @@ This plan sets how KESTREL's models and AI use cases are taken in, chosen, teste
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| AISP Version | 1.8 |
-| Date | 2028-11-06 |
+| AISP Version | 1.9 |
+| Date | 2028-12-13 |
 | Prepared By | ML Team lead, with the mission teams for their use cases and the PMO ISSE for Section 3 |
 | Reviewed By | Marcus Oyelaran, ISSM, and the AI/ML Governance Review Board |
 | Approved By | Configuration Control Board, chaired by the chief engineer |
@@ -40,6 +40,7 @@ This plan sets how KESTREL's models and AI use cases are taken in, chosen, teste
 | 1.6 | 2028-09-29 | ML Team lead, with the PMO ISSE | Added the privacy requirements baseline to Section 1, outside model APIs to Section 2, the robustness register to Section 3, and model provenance, reference models, annotations, snapshots, and offline packages to Section 6 |
 | 1.7 | 2028-10-18 | ML Team lead, with the PMO ISSE | Added three insider abuse cases to Section 4, and training data trust, the poisoning screen, quarantine and retraining, training data privacy, platform interface tests, training audit, privileged change alerting, and hyperparameter changes to Section 6 |
 | 1.8 | 2028-11-06 | ML Team lead, with the PMO ISSE | Added system prompts to Section 2, priority weighting from the AI threat assessment to Section 4, and ML source protection to Section 6 |
+| 1.9 | 2028-12-13 | ML Team lead, with the PMO ISSE | Added OT-adjacent AI assessments, the plan release gate, and onboard extraction resistance and testing to Section 5 |
 
 ---
 
@@ -337,14 +338,14 @@ Every class in the model's scope must then be raised by its Threagile run, ruled
 
 ## 5. OT and Safety-Critical AI Risk Assessment and Architecture
 
-*Traces to AI-1.8.2 and AI-1.8.3.*
+*Traces to AI-1.8.2, AI-1.8.3, AI-1.8.4, AI-8.12.1, and AI-8.12.2.*
 
-**Which use cases.** Onboard detection and the mission-planning agent are KESTREL's only AI use cases that reach the fleet.
+**Which use cases.** A use case is OT-adjacent when its output can affect a flight and it either runs aboard the fleet or proposes actions that reach a station. Onboard detection and the mission-planning agent are KESTREL's only OT-adjacent use cases today. The [OT governance register](https://github.com/jessestarkey/Kestrel/blob/main/tools/ai/ot-governance.yaml) holds their assessments, their paths to the fleet, and the release gate, and a check in the validation workflow holds this section to it.
 
-**The assessment.** Each gets an OT-adjacent AI risk assessment before it is fielded, and again each year. It combines three inputs:
+**The assessment.** Each OT-adjacent use case gets an OT-adjacent AI risk assessment before it is fielded, and again each year. It combines three inputs:
 
 - The use case's threat model
-- Its robustness results under Section 3
+- Its robustness requirements under Section 3
 - A current safety-impact determination from the program's airworthiness and systems-safety authority
 
 These events force a new assessment:
@@ -354,14 +355,42 @@ These events force a new assessment:
 - A new path from AI to the fleet
 - A red team finding that touches the AI/OT boundary
 
-A High finding goes to the review board and the ISSO. The completed assessment is linked to the model's entry in the registry.
+Each finding cites the threat model risk or the safety determination behind it. A High finding goes to the review board and the ISSO. The completed assessment names the model's registry state, and it names the registered version once Certification to Field registers one. The first two assessments found one High finding: an operator approving a draft under workload could accept a plan that breaks an airspace constraint the agent misread. It went to the board and the ISSO.
 
-**The boundary.** No AI output may reach an actuator without passing a point where a person authorizes it.
+**The boundary.** No AI output may reach an actuator without passing a point where a person authorizes it. The diagram below draws every path from an AI output toward the fleet. Solid arrows carry AI output, and the dotted arrow is the only way an approved plan continues.
+
+```mermaid
+flowchart LR
+  subgraph AI[AI outputs]
+    M[onboard detection model]
+    A[mission-planning agent]
+    G[agent tool gateway]
+  end
+  subgraph MP[Mediation points, where a person authorizes]
+    D[operator display]
+    Q[operator approval queue]
+  end
+  subgraph OT[Fleet actuators, which no AI path reaches]
+    S[Ground control station]
+    X[Flight controls, payload, datalinks, launchers]
+  end
+  M --> D
+  A --> G --> Q
+  Q -. approved plan, over F34 through the IT/OT DMZ staging servers .-> S
+  D -. operator's own command .-> S
+  S --> X
+```
 
 - Onboard detection models write only to the operator's display. They have no path to flight controls, the payload, or the datalinks.
-- The mission-planning agent writes only drafts, to the operator approval queue (F34). That queue is its only path to a station. Agent tool scoping and OPA enforce this (`AI-8.7`).
+- The mission-planning agent writes only drafts, to the operator approval queue. That queue is its only path to a station, and the agent's network policies reach no IT/OT DMZ or operating site range.
 
-Mission Team 2 builds the approval gate, and Fleet Operations keeps the boundary at the stations. A diagram of the boundary is signed by the ISSO and Fleet Operations' OT security lead before either use case is fielded.
+Mission Team 2 builds the approval queue, and Fleet Operations keeps the boundary at the stations. The ISSO and Fleet Operations' OT security lead sign this diagram before either use case is fielded, and review it against the fielded system whenever a new path from AI to the fleet appears.
+
+**The release gate.** The approval queue asks an OPA policy before it releases any plan toward a station. A plan is released only when four conditions hold. First, a UAS operator other than the plan's drafter approved it, signed in with a smart card. Second, the approval covers that exact plan, by its hash, so a draft changed after review is refused. Third, the approval is under 15 minutes old and has not released a plan before. Fourth, the queue's own identity asks for the release. The agent's identity can draft but never approve or release, so it does not hold the credential that authorizes its own action. Every decision, released or refused, is logged with the approver's identity and the time.
+
+**Extraction resistance on the aircraft.** *Traces to AI-8.12.1.* A captured aircraft must yield neither usable weights nor the key that opens them. Every onboard model therefore runs inside the aircraft's trusted execution environment, and its weights stay encrypted everywhere else. The aircraft's crypto module releases the model's content key only after the enclave's measurement matches the certification record. Tamper, a crash, or a zeroize command over the uplink destroys the key. Where the enclave's accelerator cannot hold the full model, the ML Team fields a quantized one and records the trade in the model card. Fleet Operations and the ML Team prove this on a spare aircraft in Phase 2, and the fleet takes it when it integrates. The [onboard model register](https://github.com/jessestarkey/Kestrel/blob/main/infra/crypto/onboard-models.yaml) holds the rules.
+
+**Extraction testing.** *Traces to AI-8.12.2.* Each year, the penetration testing provider tries to recover the weights from a spare aircraft, with Fleet Operations and the ML Team. It works through five paths: storage, memory, the debug and JTAG interfaces, inference timing, and power draw. A change to the aircraft's compute hardware, the enclave's firmware, or the model's format starts a new test. The report states what each path cost and what fraction of the model it yielded, and cites the manufacturer's enclave evaluation with its scope. Any recovery enters the program risk register against the fielding decision, under the [Risk Acceptance Process](Risk-Acceptance-Process).
 
 ---
 

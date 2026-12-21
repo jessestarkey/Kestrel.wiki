@@ -15,8 +15,8 @@ This plan governs the algorithms, keys, certificates, and vaults that protect KE
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| KMP Version | 1.9 |
-| Date | 2028-11-24 |
+| KMP Version | 1.10 |
+| Date | 2028-12-13 |
 | Prepared By | The Platform Team's Tier 0 administrators, with Fleet Operations for the datalink key procedures, reviewed by the Security Team |
 | Approved By | Configuration Control Board, chaired by the chief engineer |
 | Source SADD Version | 1.0 |
@@ -51,6 +51,7 @@ This plan governs the algorithms, keys, certificates, and vaults that protect KE
 | 1.7 | 2028-11-06 | KESTREL Tier 0 administrators, with the PMO ISSE | Dated the CNSA 2.0 transition with waves and milestones in Section 1, and added weak cryptography detection |
 | 1.8 | 2028-11-24 | KESTREL Tier 0 administrators, with the PMO ISSE | Added the zone keys and the rights management key limit to Section 2, and datalink keys to Section 3 |
 | 1.9 | 2028-11-24 | KESTREL Tier 0 administrators, with the PMO ISSE | Re-dated the open module findings in Section 1 to 2028-12-08, with POAM-2028-003's rebaseline under GOV-2028-013 |
+| 1.10 | 2028-12-13 | KESTREL Tier 0 administrators, with the PMO ISSE | Added the onboard model keys to Section 3. Recorded in Section 1 that five uses still name no module and are replaced or reconfigured by 2028-12-22, with POAM-2028-003, after Splunk and Entrust named theirs |
 
 ---
 
@@ -66,7 +67,7 @@ KESTREL protects no classified information. NSA-approved Type 1 cryptography sit
 
 *Traces to DA-2.2.1 to DA-2.2.3, DA-3.1.1, DA-3.1.2, and DA-3.2.1 to DA-3.2.3.*
 
-**Modules.** KESTREL uses only FIPS 140-3 validated modules. The nShield HSMs, Key Vault Premium's HSM-backed keys, and the datalink crypto modules must be validated at Level 3. The module inventory, in the repository's [`infra/crypto/fips-modules.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/crypto/fips-modules.yaml), lists every module KESTREL relies on, with its required level, the systems that depend on it, and the operating state that keeps it inside its validation. Each module's CMVP certificate number and validated version are recorded there when it is procured, and rechecked whenever its validation status changes. Each entry in the cryptographic inventory names the module it runs on, so the two files together record which algorithms each system uses through which module. Seven uses run on a module the repository does not yet record, and each is an open finding of the estate scan below, due 2028-12-08.
+**Modules.** KESTREL uses only FIPS 140-3 validated modules. The nShield HSMs, Key Vault Premium's HSM-backed keys, and the datalink crypto modules must be validated at Level 3. The module inventory, in the repository's [`infra/crypto/fips-modules.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/crypto/fips-modules.yaml), lists every module KESTREL relies on, with its required level, the systems that depend on it, and the operating state that keeps it inside its validation. Each module's CMVP certificate number and validated version are recorded there when it is procured, and rechecked whenever its validation status changes. Each entry in the cryptographic inventory names the module it runs on, so the two files together record which algorithms each system uses through which module. Five uses run on a module the repository does not yet record, and each is an open finding of the estate scan below. Under GOV-2028-013, each is treated as having no validated module and is replaced or reconfigured by 2028-12-22.
 
 **Algorithms.** KESTREL is a national security system, so it uses the CNSA algorithms CNSSP 15 requires.
 
@@ -282,6 +283,8 @@ The module is [`modules/key-vault`](https://github.com/jessestarkey/Kestrel/tree
 **Key register.** The [register](https://github.com/jessestarkey/Kestrel/blob/main/infra/crypto/keys/cmk-register.yaml) names every customer-managed key, its spoke, what it protects, and its owner, and these become the key's tags in Key Vault. Keys are separate by spoke and purpose. Each spoke's clusters have an etcd key and a disk key, and its data services share one data key. A key's loss or compromise therefore stays inside one spoke and one use. A [check](https://github.com/jessestarkey/Kestrel/blob/main/infra/crypto/keys/check.py) in the Validate infrastructure workflow ties the register to the clusters and managed services, and to the recovery vaults and the import path.
 
 **Datalink keys.** *Traces to NE-2.8.1 and NE-2.8.2.* The datalinks use only symmetric keys, generated in the nShield HSMs under the datalink card set and filled into each crypto module by key loader. Each module's key-encryption key wraps its traffic keys with AES-256 key wrap. Every frame is protected with AES-256-GCM, and the [datalink register](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/datalinks.yaml) records each link's replay rule. A new traffic key starts a new key epoch, and a module refuses any frame from an earlier one. Superseding a key therefore cuts off any station or aircraft still holding the old one. The links rely on no public-key algorithm, so the CNSA 2.0 transition does not reach their key establishment.
+
+**Onboard model keys.** *Traces to AI-8.12.1.* Each aircraft's crypto module also holds a model key-encryption key, generated in the nShield HSMs under the datalink card set and filled by key loader under two-person integrity. Each certified model version gets its own content key, wrapped under that key-encryption key with AES-256 key wrap when the package is counter-signed. The module releases the content key only inside the aircraft's trusted execution environment, after the enclave's measurement matches the certification record. Tamper, a crash, or a zeroize command over the uplink destroys it, as the [onboard model register](https://github.com/jessestarkey/Kestrel/blob/main/infra/crypto/onboard-models.yaml) records.
 
 **Row 13 keys.** Row 13 keys never exist in the clear outside an HSM, a datalink crypto module, or a key loader in transit. Loaders are accounted for in Assets and zeroized after each fill. Backups reach the alternate site's HSM over F19 only as security-world blobs, unusable outside an HSM. HSM administration needs two people, and every HSM operation is logged to Splunk.
 

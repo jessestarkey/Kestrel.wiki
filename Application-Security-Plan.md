@@ -15,8 +15,8 @@ This plan sets how KESTREL's software is taken in, designed, written, reviewed, 
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| ASP Version | 1.21 |
-| Date | 2028-11-24 |
+| ASP Version | 1.22 |
+| Date | 2028-12-13 |
 | Prepared By | PMO ISSE, with the Platform Team for the pipeline sections, reviewed by the Security Team |
 | Approved By | Configuration Control Board, chaired by the chief engineer |
 | Source SADD Version | 1.0 |
@@ -51,6 +51,7 @@ This plan sets how KESTREL's software is taken in, designed, written, reviewed, 
 | 1.19 | 2028-09-29 | PMO ISSE, with the Platform Team | Section 2 now enters design risks in the program risk register rather than a separate register, following SABER v2.0 |
 | 1.20 | 2028-11-06 | PMO ISSE, with the Platform Team | Added dynamic scanning, API security testing, rollback, progressive delivery, feature flags, and the unified vulnerability dashboard to Section 5 |
 | 1.21 | 2028-11-24 | PMO ISSE, with the Platform Team | Added vendor SBOM intake, correlation, and exploitability statements, and application logging, to Section 3 |
+| 1.22 | 2028-12-13 | PMO ISSE, with the Platform Team | Added the capability gap assessment to Purpose and Scope |
 
 ---
 
@@ -59,6 +60,8 @@ This plan sets how KESTREL's software is taken in, designed, written, reviewed, 
 This ASP covers every piece of software KESTREL builds or hosts inside its authorization boundary. That includes the mission teams' applications, the Data Team's ingest code, and the Platform Team's automation. It also covers the AI use cases and agents, and the COTS products KESTREL runs itself. It does not cover the provider services KESTREL inherits, though a new one still enters through Section 1. Remediation deadlines for flaws found after release belong to the Vulnerability and Patch Management Plan (VPMP). Model-specific testing belongs to the AI/ML Security Plan (AISP).
 
 Certification to Field's Branch Protection Compliance Report (`AP-4.1`) and the Unified Vulnerability Dashboard (`AP-5.6`) check practice against this plan. The compliance report reaches the PMO ISSE each month, and the dashboard's findings reach the owning teams in Splunk.
+
+**Capability gaps.** *Traces to AP-1.1.1 to AP-1.1.4.* The PMO ISSE assesses each team's practice against the SADD's Application outcomes each year, and again whenever the Certification to Field thresholds are reviewed. An outcome counts as operating only when the work it requires is done and running, not when a tool is bought or a document written. Outcomes the mission teams or the owning teams practise on their own are assessed for each team. Each shortfall becomes one gap in the [gap register](https://github.com/jessestarkey/Kestrel/blob/main/tools/sip/capability-gaps.yaml), naming one missing capability, its owning team, and a target date. Gaps are ranked by the outcome's Security Impact, except that a gap waits for any gap its outcome depends on. Each gap's staffing, tooling, and licensing are costed, and the program managers carry the total as a discrete application security line in the budget request. The ranked list appears in the Security Implementation Plan's AP-1.1 record, which sequences the work.
 
 ---
 
