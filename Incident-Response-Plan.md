@@ -17,8 +17,8 @@ This plan governs how KESTREL responds to an adversary, from declaring an incide
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| IRP Version | 1.8 |
-| Date | 2028-11-06 |
+| IRP Version | 1.9 |
+| Date | 2028-11-24 |
 | Prepared By | KESTREL ISSM, with Fleet Operations, the ML Team, the CSSP, the PSO, and program counsel |
 | Approved By | Configuration Control Board, chaired by the chief engineer, for the interim IRP |
 | Source SADD Version | 1.0 |
@@ -40,6 +40,7 @@ This plan governs how KESTREL responds to an adversary, from declaring an incide
 | 1.6 | 2028-09-29 | KESTREL ISSM | Added provider security contacts to Section 3, the actions taken before an analyst reads a finding to Section 5, and exercises and the improvement register to Section 7 |
 | 1.7 | 2028-10-18 | KESTREL ISSM | Rewrote declaring an incident and added investigating an incident to Section 2, and added the asset containment dispositions to Section 5 |
 | 1.8 | 2028-11-06 | KESTREL ISSM | Added production host isolation with Defender XDR and endpoint response by device group to Section 5 |
+| 1.9 | 2028-11-24 | KESTREL ISSM | Rewrote evidence handling and forensics in Section 4, and added fleet containment with its approval routing and runbook to Section 5 |
 
 **Handling.** This plan would help an adversary who obtained it, since it names who acts, how fast, and through which channels. It is marked CUI and kept in a restricted space in KESTREL's Confluence, readable only by the circulation list under Approval and editable only by the ISSM and the ISSOs. Printed copies are not made. Confluence's audit log records every view and change, and a copy exported for the CSSP travels only over the encrypted channel in its service agreement.
 
@@ -184,11 +185,24 @@ A false positive goes back to the Security Team, who tune the detection or its t
 
 ## 4. Evidence Handling and Legal and Compliance Requirements
 
-*Traces to RS-2.3.4.*
+*Traces to RS-2.3.2 to RS-2.3.4.*
 
-**Collection.** Defender XDR live response collects memory and files, and a Splunk SOAR playbook takes cloud disk snapshots. Evidence goes to the retention-locked evidence store, a NetApp StorageGRID bucket with S3 Object Lock that only the Security Team can read. Analysts examine copies on the isolated forensic workstation. Captures never include key material, and datalink crypto modules and HSMs are never imaged.
+**Collection.** Defender XDR live response collects memory and files, and a Splunk SOAR playbook takes cloud disk snapshots. Captures never include key material, and datalink crypto modules and HSMs are never imaged. A capture that may hold spilled classified information never enters the evidence store, and goes to the spillage response in Section 6 instead.
 
-**Retention.** Program counsel, the PSO, and the AO set these periods.
+**The evidence store.** *Traces to RS-2.3.3.* Evidence goes to one NetApp StorageGRID bucket under S3 Object Lock in compliance mode, which no one can shorten or lift, the grid's root account included. Its endpoint sits in its own data center segment, which only the security monitoring segment reaches. The bucket is kept out of backup and replication, so each capture exists once, under its lock and its access rules. Only the Security Team holds a grant, and no administrator of a source system can read or remove evidence. The [evidence store register](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/evidence-store.yaml) sets the bucket, its grants, and the rules below, and a [check](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/check_evidence.py) holds them to this section.
+
+| Principal | May do |
+|---|---|
+| The forensic responders, named Security Team staff | Add captures and custody entries, and read originals to make working copies |
+| Splunk SOAR's evidence writer | Add captures and custody entries, and read nothing back |
+| The forensic workstation | Read working copies, and write its findings |
+| The evidence custodian, the ISSM | Extend locks at closure, and place and lift legal holds |
+
+**Hashing.** Each capture is hashed with SHA-384 as it is written. The hash goes into the capture's first custody entry and onto the object as metadata. Before each working copy, before any release, at closure, and each year, a responder rehashes the capture and compares the three values.
+
+**Examination.** *Traces to RS-2.3.2.* Analysts examine working copies, never originals, on the forensic workstation. It sits in the evidence store's segment, which reaches no other segment, and it takes no inbound connection. Recovered malware runs only in a guest on the workstation with no network adapter. The toolchain is The Sleuth Kit with Autopsy, Volatility 3, Plaso, YARA, and ClamAV, as the [forensic toolchain register](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/forensics.yaml) lists. Each finding is written back under its incident's prefix and added to the incident record with its hash, so the analysis stays with its incident.
+
+**Retention.** Program counsel, the PSO, and the government AO set these periods. Each capture is locked for three years when it is written, the longest fixed period below. At closure, the evidence custodian extends each lock to the closure date plus its class's period.
 
 | Evidence | Kept for |
 |---|---|
@@ -197,20 +211,31 @@ A false positive goes back to the Security Team, who tune the detection or its t
 | Captures from an incident reported to DC3 | At least 90 days after the report, and 3 years after closure |
 | The incident record and chain of custody log | For the life of the system |
 
-**Legal hold.** Program counsel, the PSO, or the AO may place a hold on any evidence. A hold stops deletion until program counsel releases it with the AO's concurrence. The ISSM records each hold and release on the incident record.
+**Legal hold.** Program counsel, the PSO, or the government AO may place a hold on any evidence, and the evidence custodian applies it as an S3 legal hold. Any of these triggers a hold:
 
-**Chain of custody.** The record for each item captures:
+- Litigation is pending or reasonably anticipated
+- A criminal, counterintelligence, or personnel investigation names the incident
+- DC3, the CSSP, or law enforcement asks that the evidence be kept
+- A safety investigation involves an aircraft or ground equipment
 
-- What was collected, from which asset, and its hash.
-- Who collected it, when, and with which tool.
-- Every person who handled it afterward, and why.
-- Where it is stored, and any hold on it.
+A hold stops deletion until program counsel, with the government AO's concurrence, releases it. The custodian records each hold and release in the custody record and on the incident record.
+
+**Chain of custody.** Each item keeps its own custody record, one entry per event, under the evidence store's custody prefix. An entry records collection, access, copying, transfer, a hold or its release, release outside the Security Team, or disposal. Each entry captures the following:
+
+- The item, its incident, and the event.
+- The authenticated identity that acted, and when.
+- Where the item is, and its SHA-384 at collection.
+- The reason for every event after collection.
+
+Each entry carries the hash of the entry before it, so an edited, removed, or reordered entry breaks the chain. StorageGRID's audit log records who wrote each entry, and Splunk raises any refused request or deletion attempt on the store.
+
+**Release.** Evidence leaves the Security Team only as a release event in its custody record. A release is a classification and releasability determination made with the PSO, and program counsel approves it.
 
 ---
 
 ## 5. Containment Authorities
 
-*Traces to DI-5.5.3 to DI-5.5.5, NE-2.7.8, RS-3.1.3, RS-3.3.1, and RS-3.3.2.*
+*Traces to DI-5.5.3 to DI-5.5.5, NE-2.7.8, RS-3.1.3, and RS-3.3.1 to RS-3.3.3.*
 
 **Before an analyst reads a finding.** *Traces to DE-3.1.4.* Every finding Splunk Enterprise Security raises goes to Splunk SOAR. The triage playbook for the finding's severity may enrich, tag, open a triage request, join a repeat to the first finding, and page the on-call analyst. Those actions change no system, so they run under the first row below. The [automation register](https://github.com/jessestarkey/Kestrel/blob/main/infra/splunk/automation.yaml) lists them, and a check holds every detection to it. Fleet and ground segment findings take no automated action at all.
 
@@ -261,6 +286,15 @@ A device with no tag lands in Ungrouped devices, which is treated as Tier 0 unti
 | lb-hub-firewalls | Prohibited | The ISSM, with the Platform Team lead | Add a deny rule for the offending flow to the shared rule base through an emergency change |
 | vm-hub-fw1 | Prohibited | The ISSM, with the Platform Team lead | Add a deny rule for the offending flow to the shared rule base through an emergency change, or drain the firewall from the load balancer if it is itself compromised |
 | vm-hub-fw2 | Prohibited | The ISSM, with the Platform Team lead | Add a deny rule for the offending flow to the shared rule base through an emergency change, or drain the firewall from the load balancer if it is itself compromised |
+| spare-aircraft-01 | Prohibited | The operations lead or the shift lead at that site | Fleet Operations runs procedure MC-4 of the manual containment runbook, under the airborne rule in IRP Section 5 |
+| spare-gcs-01 | Prohibited | The operations lead or the shift lead at that site | Fleet Operations runs procedure MC-1 of the manual containment runbook, under the airborne rule in IRP Section 5 |
+| spare-lre-01 | Prohibited | The operations lead or the shift lead at that site | Fleet Operations runs procedure MC-2 of the manual containment runbook, under the airborne rule in IRP Section 5 |
+| spare-gdt-01 | Prohibited | The operations lead or the shift lead at that site | Fleet Operations runs procedure MC-3 of the manual containment runbook, under the airborne rule in IRP Section 5 |
+| bench-sw-01 | Prohibited | The operations lead or the shift lead at that site | Fleet Operations runs procedure MC-5 of the manual containment runbook, under the airborne rule in IRP Section 5 |
+| bench-gsfw-01 | Prohibited | The operations lead or the shift lead at that site | Fleet Operations runs procedure MC-6 of the manual containment runbook, under the airborne rule in IRP Section 5 |
+| gs-spares-nios-01 | Prohibited | The operations lead or the shift lead at that site | Fleet Operations runs procedure MC-8 of the manual containment runbook, under the airborne rule in IRP Section 5 |
+| gs-spares-nios-02 | Prohibited | The operations lead or the shift lead at that site | Fleet Operations runs procedure MC-8 of the manual containment runbook, under the airborne rule in IRP Section 5 |
+| gs-bench-guardian-01 | Prohibited | The operations lead or the shift lead at that site | Fleet Operations runs procedure MC-8 of the manual containment runbook, under the airborne rule in IRP Section 5 |
 
 **Ending remote sessions.** The Security Team can end any remote session within 15 minutes of deciding to. The ISSO on call or the ISSM approves, under the same timings as a playbook approval. A Platform Cloud Administrator then activates Contributor on the VDI spoke through PIM and runs [`end_sessions.py`](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/end_sessions.py) from a privileged access workstation. It works in two ways:
 
@@ -269,20 +303,28 @@ A device with no tag lands in Ungrouped devices, which is treated as Tier 0 unti
 
 Each run names its incident record, and its record of every call goes into that record. The proxy path ends when the account's sessions are revoked in Entra ID, through the account playbook above, so the account is also stopped from signing in again. Splunk SOAR takes over the desktop steps once its roles are defined in Phase 2. The Platform Team and the Security Team exercise the capability once a year, on a test account and the developer pool outside working hours.
 
-**Fleet and ground segment actions.** No playbook touches fleet systems or an operating site's admission control. Fleet Operations runs every fleet action by hand, using the Pre-Approved Manual Containment Runbook.
+**Fleet and ground segment actions.** *Traces to RS-3.3.1 to RS-3.3.3.* No playbook touches fleet systems or an operating site's admission control. Every fleet device is listed above as prohibited, so the SOAR guard refuses it. Fleet Operations runs every fleet action by hand, using the [Pre-Approved Manual Containment Runbook](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/fleet-runbook.yaml). The [fleet containment ratings](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/fleet-containment.yaml) rate each action by what it would do to a flight, in two states. An asset whose class cannot be established needs operations approval in both.
 
 | Asset | While an aircraft under its control is airborne | On the ground |
 |---|---|---|
 | Ground control station | Prohibited | Operations approval |
 | Launch and recovery equipment | Prohibited | Operations approval |
 | Datalink | Prohibited | Operations approval |
+| Aircraft | Prohibited | Operations approval |
+| Ground segment network switch port | Operations approval | Fleet Operations may act |
 | Ground segment firewall rule change | Operations approval | Operations approval |
 | An operating site's conduit, cut at the data center side | Operations approval, limited to 4 hours | Fleet Operations may act, limited to 4 hours |
 | Operating site services | Operations approval | Fleet Operations may act |
 
-An operations approval comes from the operations lead or the shift lead at that site. The request carries the incident record and the action requested. If no one answers within 10 minutes, the action stays held. The incident lead then escalates to the operations lead's chain. Nothing runs without an answer.
+An operations approval comes from the operations lead or the shift lead at that site, since they hold the flight at that moment. The request carries the incident record, the action requested, its runbook procedure, and whether an aircraft is airborne. It reaches them three ways at once:
 
-Cutting a conduit holds any flight plan queued on F34, so it needs the operations lead's concurrence while a plan is pending. It also blinds OT monitoring at that site. After 4 hours the operations lead and the ISSM must renew the cut, or Fleet Operations restores the conduit. Before a station is isolated, the manual runbook recovers its airborne aircraft safely. The aircraft's lost-link procedure is the fallback if a station is lost in flight.
+- The incident lead calls the site's operations cell on its recorded operations line, which the shift lead staffs whenever an aircraft is airborne.
+- The request is posted to the fleet operations watch, which the operations console shows.
+- The operations lead is paged.
+
+If no one answers within 10 minutes, the action stays held. The incident lead then escalates to the Fleet Operations lead, and then to the PM. Nothing runs without an answer, and the answer is recorded on the incident record before any step runs.
+
+Cutting a conduit holds any flight plan queued on F34, so it needs the operations lead's concurrence while a plan is pending. It also blinds OT monitoring at that site. After 4 hours the operations lead and the ISSM must renew the cut, or Fleet Operations restores the conduit. Before a station is isolated, the manual runbook recovers its airborne aircraft safely. The aircraft's lost-link procedure is the fallback if a station is lost in flight. Each runbook step names the safe state it needs, and each procedure names the degraded mode the site runs in. The operations lead pre-approved every procedure, and they are rehearsed only by discussion or on the simulator.
 
 ---
 
@@ -368,7 +410,7 @@ Each runbook is versioned against the IRP version it was last reviewed with, and
 
 **AI/ML Incident Runbooks** *(RS-1.1.3)*: One runbook for each AI incident type in Section 2, including a lost aircraft. Each names the detection that raises it and its model action, such as a rollback, withdrawing a model version, or suspending an agent's identity. Each starts by finding every deployment of the affected version. The ML Team wrote them, with Fleet Operations for the aircraft runbooks.
 
-**Pre-Approved Manual Containment Runbook** *(RS-3.3.3)*: The manual isolation steps for each asset type in the ground segment. It covers the safe state each step needs and the safe recovery of airborne aircraft before a station is isolated. Fleet Operations writes it before the fleet integrates in Phase 3.
+**Pre-Approved Manual Containment Runbook** *(RS-3.3.3)*: The manual isolation steps for each asset type in the ground segment, in [`fleet-runbook.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/fleet-runbook.yaml). It covers the safe state each step needs and the safe recovery of airborne aircraft before a station is isolated. Fleet Operations wrote it in Phase 2, and the operations lead pre-approved it.
 
 ---
 

@@ -15,8 +15,8 @@ This plan sets how KESTREL's components are built, changed, hardened, protected,
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| CMP Version | 1.10 |
-| Date | 2028-11-06 |
+| CMP Version | 1.11 |
+| Date | 2028-11-24 |
 | Prepared By | Platform Team lead, with Fleet Operations for the OT and legacy sections and IT Operations for maintenance, reviewed by the Security Team |
 | Approved By | Configuration Control Board, chaired by the chief engineer |
 | Source SADD Version | 1.0 |
@@ -61,6 +61,7 @@ This plan sets how KESTREL's components are built, changed, hardened, protected,
 | 1.8 | 2028-09-29 | Platform Team lead, with the Security Team | Added time drift monitoring and timestamp formats to Section 15 |
 | 1.9 | 2028-10-18 | Platform Team lead, with the Security Team | Added the host firewall baseline to Section 6, host protection, custom indicators, unmanaged devices, and container and upload protection to Section 7, and the data service classes to Section 13 |
 | 1.10 | 2028-11-06 | Platform Team lead, with the Security Team | Added device groups, isolation, device and file response, attack surface reduction, and device, application, and extension control to Section 7, and security groups, flow monitoring, segmentation drift, and segmentation testing to Section 8 |
+| 1.11 | 2028-11-24 | Platform Team lead, with the Security Team | Added passive OT monitoring to Section 1, command inspection and datalinks to Section 8, denial-of-service protection to Section 10, and command inspection tuning to Section 11 |
 
 ---
 
@@ -108,7 +109,7 @@ Configuration Monitoring (DI-4.4 to DI-4.7) and Device Compliance (DI-4.1) check
 
 ## 1. Provisioning and Secure Defaults
 
-*Traces to DI-1.1.1 to DI-1.1.5, DI-1.3.3, DI-2.1.1, and DI-2.1.2.*
+*Traces to DI-1.1.1 to DI-1.1.5, DI-1.2.1, DI-1.2.2, DI-1.3.3, DI-2.1.1, and DI-2.1.2.*
 
 **Cloud.** Every cloud resource is created by OpenTofu from code in GitLab, using the Platform Team's landing zone modules. The modules apply secure settings at creation. The pipeline's Conftest gate and Azure Policy block any resource that departs from them or lacks its required tags. The [deploy register](https://github.com/jessestarkey/Kestrel/blob/main/infra/landing-zone/deploy.yaml) names how each OpenTofu root is applied, by one of two paths:
 
@@ -153,6 +154,8 @@ A [check](https://github.com/jessestarkey/Kestrel/blob/main/infra/inventory/chec
 - Azure Resource Graph, hourly, for every resource in KESTREL's subscriptions.
 - Defender for Endpoint's device inventory, for every server and workstation, onboarded directly on premises under CCB-2027-075.
 - The Cisco APIC, for the data center's network devices.
+
+The ground segment is discovered passively instead, since an active probe could disturb a station during a flight. Nozomi Guardian sensors fingerprint each device from its own traffic, under Section 11. Their asset records feed the inventory's Ground segment device type, keyed by hardware address. Fleet Operations' maintenance records supply what the traffic does not carry, such as the launcher's firmware. Aircraft are a type of their own, keyed by tail number from Fleet Operations' records.
 
 The [reconciler](https://github.com/jessestarkey/Kestrel/blob/main/infra/inventory/reconcile.py) compares each discovery run with the inventory. It adds new assets, updates changed ones, and marks as retired any asset discovery no longer finds. An asset missing a required tag opens a ticket to its owning team.
 
@@ -445,7 +448,7 @@ Microsoft offers EDR in block mode on Windows only, so on RHEL the real-time eng
 
 ## 8. Network Architecture and Segmentation
 
-*Traces to NE-1.1.1 to NE-1.1.4, NE-1.4.1 to NE-1.4.4, NE-1.5.1 to NE-1.5.6, NE-1.6.1, NE-2.4.1, NE-2.4.6 to NE-2.4.8, NE-2.9.1, and NE-2.12.3.*
+*Traces to NE-1.1.1 to NE-1.1.4, NE-1.4.1 to NE-1.4.4, NE-1.5.1 to NE-1.5.6, NE-1.6.1, NE-2.4.1, NE-2.4.6 to NE-2.4.8, NE-2.8.1 to NE-2.8.3, NE-2.9.1, NE-2.11.1 to NE-2.11.3, and NE-2.12.3.*
 
 **Rule base and drift.** One Panorama rule base, held as OpenTofu in GitLab, drives both hubs and the alternate site firewall over F35. The APIC takes the data center fabric's policy from the same repository. Every night the [`network-drift`](https://github.com/jessestarkey/Kestrel/blob/main/infra/pipeline/templates/network-drift.gitlab-ci.yml) job plans the Panorama root and the ACI root against the live devices with the committed code. Any change the plan would make, or any resource changed outside OpenTofu since the last apply, fails the job, and its report names each drifted resource. Splunk raises the failure to the Platform Team and the Security Team, and raises a second finding when a day passes without a successful scan of both roots. The job runs on the release runner, which F35 admits to the management interfaces, with a Panorama administrator role that commits nothing and a read-only APIC user, so the scan cannot change what it reads. An unapproved difference is reverted within one business day through the change process, and an approved one is merged. Fleet Operations' ground segment firewalls keep their own rule sets and are outside this scan.
 
@@ -534,6 +537,19 @@ Each conduit targets the higher level of the zones it joins. The command, teleme
 
 **Monitoring and validation.** A Splunk detection compares every session at a conduit and at the DMZ with the model. It raises any that matched no conduit rule, was denied, or joined an OT zone to IT directly. A second detection raises the Guardian sensors' alerts for an unlearned link, node, function code, or protocol. A check holds the model to the segment plan, the rule base, the system description, and the detection on every change. A validation matrix built from the model gives the expected result for every zone pair, which Fleet Operations runs against each firewall in every maintenance window.
 
+**Command inspection.** *Traces to NE-2.11.1 to NE-2.11.3.* The [command register](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/ot-commands.yaml) (`ot-commands.yaml`) lists every command in the launcher manufacturer's interface control document. The ground segment root builds one custom App-ID for the protocol and one for each command, matched on its opcode. Conduit C2 then allows each station role only its approved commands:
+
+| Station role | Allowed at all times | Allowed in the maintenance window |
+|---|---|---|
+| Operational | Status reads, launch, and recovery | Parameter writes, firmware loads, and controller restarts |
+| Spare | Status reads | Nothing |
+
+Every other command, a maintenance command outside the window, and the two prohibited commands are refused by a deny rule that names them. Factory test mode and the safety interlock override are the prohibited pair. A command added by a firmware change starts under tuning, allowed and alerted, until the next tuning review under Section 11 decides it. Only C2 is inspected. The datalink crypto modules encrypt C1 before the firewall sees it, and C5 carries no control traffic.
+
+**Inspection failure.** *Traces to NE-2.11.1.* Each inspection point's failure disposition was decided with the operations lead, who owns the launch and recovery process. C2 fails open to a fixed allow-list. If inspection faults or its queue overflows, the firewall labels the traffic unknown-tcp, and a fallback rule admits it only from operational stations to the launcher's port. A launcher that stops answering mid-recovery could cost an aircraft, so this is the safer failure. Every fallback session raises a finding, and the Guardian sensors keep watching the commands on that link. The conduit to the data center fails closed, since no control traffic is legitimate there. A rule refuses every control system application toward the IT/OT DMZ by name, so each attempt is raised.
+
+**Datalinks.** *Traces to NE-2.8.1 to NE-2.8.3.* The [datalink register](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/datalinks.yaml) records how each link is protected. Every frame is encrypted with AES-256-GCM under a traffic key only the aircraft and KESTREL's stations hold, so a valid tag proves its origin and integrity. The aircraft refuses any command frame whose counter is not above the last it accepted, so a captured command never runs twice. Keys follow KMP Section 3. Each station alarms on its operator console when a link health indicator crosses its threshold, such as lost carrier lock or a failed tag. Splunk raises the same records to the fleet operations watch. Fleet Operations runs the register's bench cases on the spares and the simulator before any aircraft carries mission data.
+
 **Unidirectional gateways.** KESTREL uses none. The conduit carries recordings out (F3) and certified edge models in (F6), so a firewalled conduit with protocol inspection protects it instead.
 
 ---
@@ -556,7 +572,7 @@ Stations and launch equipment that cannot run a supplicant are admitted by regis
 
 ## 10. Boundary and API Protection
 
-*Traces to NE-2.1.3, NE-2.2.1 to NE-2.2.4, NE-2.6.1 to NE-2.6.4, NE-2.6.6 to NE-2.6.8, NE-2.7.1, NE-2.7.2, NE-2.7.4 to NE-2.7.9, and NE-2.13.1 to NE-2.13.4.*
+*Traces to NE-2.1.3, NE-2.2.1 to NE-2.2.4, NE-2.5.1 to NE-2.5.4, NE-2.6.1 to NE-2.6.4, NE-2.6.6 to NE-2.6.8, NE-2.7.1, NE-2.7.2, NE-2.7.4 to NE-2.7.9, and NE-2.13.1 to NE-2.13.4.*
 
 **API schemas.** API Management, injected into the DMZ's apim subnet in internal mode, sits behind the edge's WAF. The [API register](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/api-protection.yaml) names each API and its published schema, and the edge root imports each schema as the API's operations. The protection policy follows these rules:
 
@@ -587,6 +603,15 @@ The root's tests check each rule, and reject a non-CNSA suite or a public backen
 A gateway-level policy in Prevention mode covers any listener added without its own. A check in the Validate infrastructure workflow ties the register to the edge's applications and the demo clock, and fails on a policy left in Detection past its 30 days without a board extension. Microsoft recommends Default Rule Set 2.2, which the Platform Team adopts after a tuning pass once the provider and Azure Government both offer it.
 
 **Bots and request limits.** Every policy also runs Microsoft's Bot Manager rule set 1.1, which blocks known bad bots, allows verified good bots, and logs unknown ones. No KESTREL automation is exempted, since the partner systems are the only machine clients outside the boundary, and API Management limits each one by its certificate. Each application carries two per-client limits counted over one minute. The whole-application limit is set with the application in the edge root. A far lower limit of 20 requests covers the paths where the application takes a credential or a sign-in response, so password spraying is throttled first. Splunk raises a client that trips the sign-in limit, and a client the bot rule set blocks 50 times in an hour.
+
+**Denial-of-service protection.** *Traces to NE-2.5.1 to NE-2.5.4.* The [denial-of-service register](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/ddos.yaml) (`infra/network/ddos.yaml`) sets each layer's protection, and each root builds its layer from it.
+
+- DISA's internet access points and the Boundary Cloud Access Point absorb volumetric and protocol floods upstream, which KESTREL inherits under the connection approval. KESTREL holds no public IP address in Azure, so an Azure DDoS Network Protection plan would protect nothing and is not deployed. If the government AO ever approves a public address, the plan comes with it.
+- Each application's WAF policy carries a ceiling counted across every client, at least five times its per-client limit. A request flood spread across many addresses is then still refused, and Application Gateway scales out to ten instances before that.
+- Every zone on the hubs has a zone protection profile with flood thresholds for SYN, UDP, ICMP, and other IP traffic, which alarm, then throttle, then drop. The profile on a spoke or site zone also bounds what that zone can send, so no workload can flood the hub, another spoke, or ML Prod's endpoints. Every profile discards spoofed source addresses.
+- Every access port in the data center's fabric has storm control, which shuts down a port that floods broadcast, multicast, or unknown unicast traffic.
+
+Splunk detections raise floods in both directions, spoofed addresses, the edge's ceilings, and storm control shutdowns, and the network posture dashboard charts the flood events. The thresholds are tuned against each zone's observed peak in its first month, and each change is a change record. A check in the Validate infrastructure workflow fails when a public IP appears without a plan, or a zone, application, or detection is missing from its layer.
 
 **Managed service integration.** Each managed service is injected into a dedicated subnet, delegated a subnet, or reached only through a private endpoint, as [`service-integration.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/service-integration.yaml) records. Each entry states the service's interface and every connection it makes out of its spoke, with the ports and the data flows each carries. A check confirms every such connection is allowed by the shared rule base for those flows, so a service cannot depend on a path the firewalls would refuse.
 
@@ -645,9 +670,9 @@ A check in the Validate infrastructure workflow tests all four. A Splunk detecti
 
 The template flags NE-2.11.4, NE-3.2.5, and NE-3.8.2 as reading like logs of tuning events. KESTREL states the standing rule for each here. Each tuning change is a merge request, so the GitLab history is the log.
 
-**Command inspection on the conduit, from Phase 3.** Each ground segment firewall parses the command and control protocol between the stations and the launch and recovery equipment. Custom App-ID signatures allow only each station's approved commands. A DPI fault falls back to a fixed allow-list of those same commands, so launch and recovery are never cut off. The fault alerts Fleet Operations and the Security Team. The operations lead and the Security Team agreed this fallback together. Command and control traffic never crosses the conduit to the data center, so any seen there is blocked.
+**Command inspection on the conduit.** Each ground segment firewall parses the launch and recovery protocol between the stations and the launcher, under Section 8 and the [command register](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/ot-commands.yaml). Fleet Operations builds and tests the rules on the spares bench in Phase 2, and each site takes them when the fleet integrates. A DPI fault falls back to a fixed allow-list of operational stations and the launcher's port, so launch and recovery are never cut off. The fault alerts Fleet Operations and the Security Team. The conduit to the data center fails closed, and any control traffic seen there is refused and raised.
 
-**Tuning command rules.** Fleet Operations and the Security Team tune the command rules after each maintenance window, against the traffic seen in it. A tuning change may narrow a rule or fix a false positive. It may never add a command a station is not approved to send.
+**Tuning command rules.** *Traces to NE-2.11.4.* Fleet Operations and the Security Team review the command rules each quarter, and after each maintenance window that changes launch equipment. They read every refused, tuned, and fallback session since the last review, and file the review under `infra/network/dpi-tuning/`. A review may settle a command under tuning, narrow a role's allowed set, or fix a pattern that misidentified a command. It may never add a command to a role's allowed classes, which takes a change under Section 2. A new command runs in detection mode, allowed and alerted, until a review decides it, so a false positive never halts a launch. A [check](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/check_ot_commands.py) fails when a command under tuning outlives its review quarter or a quarterly review is overdue.
 
 **Intrusion prevention modes.** Threat Prevention blocks at the DMZ's inbound paths, the circuits, and each operating site's conduit. East-west rule sets between spokes start in alert mode. A rule set moves to blocking after 30 days without an unexplained false positive, with the Security Team's approval. No rule set is currently kept in alert mode past its 30 days.
 
@@ -655,7 +680,7 @@ The template flags NE-2.11.4, NE-3.2.5, and NE-3.8.2 as reading like logs of tun
 
 **On-premises sensors.** *Traces to NE-3.2.2.* Corelight sensors add detection where the hub firewalls do not see. The [sensor register](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/sensors.yaml) places one on a tap of the data center hub pair's fabric-facing links, and one on an ACI SPAN session of the mission endpoint groups, which the fabric joins without the hub. A third sits on a tap of the IT/OT DMZ, and a fourth on a SPAN session inside the alternate site's firewall pair. No sensor sits inline, since an inline failure on those links would cut mission traffic, and an inline sensor would have to fail open. Every data center and alternate site segment is watched by a sensor, except the out-of-band networks, whose management sessions the privileged access platform records. A check in the Validate infrastructure workflow fails when a segment is unwatched without a reason, a sensor sits inline and fails closed, or the sensors exceed their license. The SPAN sessions are set at build under a change record, like the fabric's other access policies.
 
-**Passive monitoring, from Phase 3.** Nozomi Guardian sensors learn each ground segment zone's normal traffic, then alert on deviations. They never act on traffic. Each maintenance window that changes equipment ends with a re-profiling, which Fleet Operations and the Security Team approve. A re-profiling may not absorb a deviation the Security Team has not explained.
+**Passive monitoring.** *Traces to DI-1.2.1 and DI-1.2.2.* Nozomi Guardian sensors learn each ground segment zone's normal traffic, then alert on deviations. They never act on traffic. The [sensor register](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/ot-sensors.yaml) places one at each operating site on a SPAN session of every zone, plus one on the spares bench in Phase 2. Each listens on capture ports with no address, and Smart Polling, Guardian's active querying, is never licensed or enabled. Decoders built from the manufacturer's interface documents let the sensors parse the datalink frame headers, which stay in the clear, and the launch and recovery protocol. From these they read each device's identity, and its firmware where the traffic carries it. Each maintenance window that changes equipment ends with a re-profiling, which Fleet Operations and the Security Team approve. A re-profiling may not absorb a deviation the Security Team has not explained.
 
 ---
 
@@ -924,7 +949,7 @@ Each item below is living data that a system loads or checks, kept where its too
 
 **Circulated To:** the Platform Team, IT Operations, Fleet Operations, the Security Team, every team lead, and the CSSP.
 
-**Approval Date:** 2028-11-06.
+**Approval Date:** 2028-11-24.
 
 **Stored In:** KESTREL's Confluence, in the governance space, which only KESTREL's staff and the CSSP can read. The page's version history is the record of each revision.
 

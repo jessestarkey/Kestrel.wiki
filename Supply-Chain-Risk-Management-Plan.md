@@ -15,8 +15,8 @@ This plan sets who KESTREL buys from, what it requires of them, and how it check
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| SCRM Version | 1.0 |
-| Date | 2028-10-18 |
+| SCRM Version | 1.1 |
+| Date | 2028-11-24 |
 | Prepared By | Supply chain lead, with the SCRM team |
 | Reviewed By | ISSM and PMO ISSE |
 | Approved By | Configuration Control Board, chaired by the chief engineer |
@@ -34,6 +34,7 @@ This plan sets who KESTREL buys from, what it requires of them, and how it check
 | 0.4 | 2028-01-02 | Supply chain lead, with the PMO ISSE | Placed every contracted supplier in a tier, added carried encrypted traffic to Tier 2, and pointed Section 2 and the appendix to the Supplier Register |
 | 0.5 | 2028-06-03 | Supply chain lead, with the PMO ISSE | Cited the system security policy, and rewrote Section 3 around the clause library, the CMMC rule, flow-down, compliance monitoring, and CUI. Rewrote Section 5 around authorized channels, provenance evidence, and inspection at receipt |
 | 1.0 | 2028-10-18 | Supply chain lead, with the PMO ISSE | Added the supply chain risk strategy as Section 7, marking and storage, and the periodic review, and approved by the board |
+| 1.1 | 2028-11-24 | Supply chain lead, with the PMO ISSE | Added vendor SBOM intake to Section 3 |
 
 ---
 
@@ -140,6 +141,8 @@ A supplier moves up a tier when what it can reach grows. The AI/ML Governance Ch
 **Checking contracts.** The supply chain lead verifies, before award and at each modification, that the contract carries every set its kinds require. The same check confirms that each subcontract holding KESTREL components or information carries the clauses marked for flow-down. A clause written after a contract was executed is added by a bilateral modification, and the verification is repeated once the supplier accepts it. A check in the Validate infrastructure workflow compares each contract's sets with the clauses the Security Implementation Plan's contracting table names.
 
 **Compliance monitoring.** The supply chain lead reviews every executed contract each year, in one sweep, so no contract's anniversary falls between reviews. The review collects the SPRS and CMMC affirmations, the SBOMs and disclosure notices, and any compromise notices each contract requires. A supplier that does not perform is recorded as a finding against it in the [Supplier Register](Supplier-Register). A compromise notice is handled at once as an incident under the IRP, not held for the yearly review.
+
+**SBOM intake.** Each SBOM a supplier delivers is validated at intake rather than held for the yearly review. The [vendor SBOM register](https://github.com/jessestarkey/Kestrel/blob/main/tools/suppliers/sboms.yaml) (`tools/suppliers/sboms.yaml`) records each one against its product and version, under ASP Section 3. A requested SBOM that passes its due date becomes a finding in the Supplier Register.
 
 **CUI on supplier systems.** A supplier that holds KESTREL's CUI on its own systems must meet DFARS 252.204-7012 and NIST SP 800-171. KESTREL holds them to Revision 2, because DFARS Class Deviation 2024-O0013 directs the alternate clause that names it. The supply chain lead rechecks the deviation's status at each award and each yearly review, and Revision 3 is adopted only when the deviation is rescinded or the contracting officer authorizes it. Before any CUI is shared, the supply chain lead confirms the party's NIST SP 800-171 assessment in SPRS, no more than three years old, and its current CMMC Level 2 certificate. Today the performer, the aircraft manufacturer, both payload vendors, the penetration testing provider, and four of their subcontractors hold KESTREL's CUI.
 
