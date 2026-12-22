@@ -15,8 +15,8 @@ This plan sets how KESTREL's components are built, changed, hardened, protected,
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| CMP Version | 1.12 |
-| Date | 2028-12-13 |
+| CMP Version | 1.13 |
+| Date | 2028-12-31 |
 | Prepared By | Platform Team lead, with Fleet Operations for the OT and legacy sections and IT Operations for maintenance, reviewed by the Security Team |
 | Approved By | Configuration Control Board, chaired by the chief engineer |
 | Source SADD Version | 1.0 |
@@ -63,6 +63,7 @@ This plan sets how KESTREL's components are built, changed, hardened, protected,
 | 1.10 | 2028-11-06 | Platform Team lead, with the Security Team | Added device groups, isolation, device and file response, attack surface reduction, and device, application, and extension control to Section 7, and security groups, flow monitoring, segmentation drift, and segmentation testing to Section 8 |
 | 1.11 | 2028-11-24 | Platform Team lead, with the Security Team | Added passive OT monitoring to Section 1, command inspection and datalinks to Section 8, denial-of-service protection to Section 10, and command inspection tuning to Section 11 |
 | 1.12 | 2028-12-13 | Platform Team lead, with the Security Team | Added OT baselines and firmware to Section 4, rewrote network admission and wireless in Section 9, and added native detection tuning to Section 11 |
+| 1.13 | 2028-12-31 | Platform Team lead, with the Security Team | Added correlation, enrichment, indicator tiers, and detection rules as code to Section 11, and the incident record rule |
 
 ---
 
@@ -209,7 +210,7 @@ The reviewer approves on that assessed risk, not on the change alone. Every chan
 
 **Emergency changes.** An emergency change is one that cannot wait for the weekly board without leaving an incident uncontained or a mission service down. The incident lead or the Platform Team lead declares it. It runs through CyberArk, with the justification recorded on the change record when it is made. The board reviews it within two business days and confirms it, adjusts it, or reverses it. The emergency record names who declared it and the CyberArk or PIM session used. CyberArk does not reliably require a reason when a session connects, so the session's ID on the record is what ties the two together.
 
-**Citing the record.** PIM asks for a ticket number on every activation. A change cites its CHG record, and incident work cites its IR record. A [Splunk detection](https://github.com/jessestarkey/Kestrel/blob/main/infra/splunk/detections/change-control.yaml) flags an activation citing neither, and the board reviews the change it served. Jira Service Management's records do not reach Splunk, so the detection checks the citation's form, not that the record exists.
+**Citing the record.** PIM asks for a ticket number on every activation. A change cites its CHG record, and incident work cites its INC record. A [Splunk detection](https://github.com/jessestarkey/Kestrel/blob/main/infra/splunk/detections/change-control.yaml) flags an activation citing neither, and the board reviews the change it served. Jira Service Management's records do not reach Splunk, so the detection checks the citation's form, not that the record exists.
 
 ---
 
@@ -709,6 +710,14 @@ The template flags NE-2.11.4, NE-3.2.5, and NE-3.8.2 as reading like logs of tun
 
 **Detection coverage review.** *Traces to DE-1.1.2.* The [coverage statement](https://github.com/jessestarkey/Kestrel/blob/main/infra/detection/coverage.yaml) lists every MITRE ATT&CK and MITRE ATLAS technique the threat models name, as covered, partial, or uncovered, with what raises it. Each entry also says whether its coverage is asserted from documentation or demonstrated by emulation. The Security Team reviews it each quarter and records the counts. A [check](https://github.com/jessestarkey/Kestrel/blob/main/infra/detection/check_coverage.py) derives the techniques from the design gate snapshots, so a new model's techniques fail the workflow until the statement takes them in. It also fails on a detection that does not exist, or a review more than 100 days old.
 
+**Correlation and entity resolution.** *Traces to DE-1.3.1 and DE-1.3.2.* Every telemetry source lands in Splunk Enterprise Security, the one surface where KESTREL correlates. The [correlation register](https://github.com/jessestarkey/Kestrel/blob/main/infra/detection/correlation.yaml) names each kind of entity a rule joins on and the forms sources write it in. Enterprise Security's asset and identity lookups map every form to one entity, so an account named by its user principal name, its sAMAccountName, and its down-level name counts once. The renderer writes the lookups for hosts, segments, non-person entities, and break-glass accounts from KESTREL's own registers, and a nightly report writes the people from the directory. Two engines correlate. Defender XDR joins the endpoint, directory, and cloud sign-in alerts it receives into incidents, and Enterprise Security raises one finding when an entity draws findings from two security domains in a day.
+
+**Threat intelligence enrichment.** *Traces to DE-1.3.4.* The triage playbooks add a threat context field to every finding as it is raised. It carries the matched indicator's STIX ID, source, and expiry, and the actor, campaign, and malware family the CSSP's collection relates to it. Enrichment adds context and never a verdict. No playbook closes, suppresses, or lowers a finding because of a reputation score or a missing match.
+
+**Indicator confidence tiers and aging.** *Traces to DE-1.3.5.* The [indicator feed register](https://github.com/jessestarkey/Kestrel/blob/main/infra/detection/ioc-feed.yaml) sets two tiers by vetted confidence. An indicator at 80 or above is blocked at the hub firewalls, the resolvers, and Defender for Endpoint. One from 50 to 79 raises an alert on a match but blocks nothing, so a doubtful indicator never cuts a connection a mission team needs. Every indicator keeps the valid_until vetting gave it and retires at the first hourly run after it passes. Only a later hand-off of the same observable renews it, and the feed keeps the higher confidence of the two. An indicator naming a KESTREL address or name is never sent to a blocking platform, and the analyst is told. Enterprise Security takes every indicator in its local threat intelligence collections, since its documentation says it does not yet read the pattern inside a STIX indicator.
+
+**Detection rules as code.** *Traces to DE-1.3.3 and DE-1.3.6.* Every detection rule is YAML in `infra/splunk/detections/`, and no rule is written in the console. A merge request needs a Security Team code owner's approval. After the merge, the protected [deploy job](https://github.com/jessestarkey/Kestrel/blob/main/infra/pipeline/templates/detection-content.gitlab-ci.yml) backtests each changed rule over 30 days of retained telemetry. It promotes the set only if every rule ran and stays within its severity's daily budget. Each finding carries its rule's version, so a rule that stopped firing traces to the change that altered it, and a revert merge request redeploys the previous version. The Security Team writes its own rules for the gaps the coverage review names and the techniques the threat models name, and the register records the input behind each one.
+
 ---
 
 ## 12. DNS and Email Authentication Architecture
@@ -976,7 +985,7 @@ Each item below is living data that a system loads or checks, kept where its too
 
 **Circulated To:** the Platform Team, IT Operations, Fleet Operations, the Security Team, every team lead, and the CSSP.
 
-**Approval Date:** 2028-12-13.
+**Approval Date:** 2028-12-31.
 
 **Stored In:** KESTREL's Confluence, in the governance space, which only KESTREL's staff and the CSSP can read. The page's version history is the record of each revision.
 

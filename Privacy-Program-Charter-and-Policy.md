@@ -15,8 +15,8 @@ This charter establishes KESTREL's privacy program and states its privacy policy
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| Charter Version | 0.2 |
-| Date | 2026-11-26 |
+| Charter Version | 1.0 |
+| Date | 2028-12-31 |
 | Prepared By | Privacy officer, with program legal counsel and the intelligence mission leads |
 | Approved By | Configuration Control Board, chaired by the chief engineer, with the program manager as the official accountable for KESTREL's privacy risk |
 | Source SADD Version | 0.9 |
@@ -29,6 +29,7 @@ This charter establishes KESTREL's privacy program and states its privacy policy
 |---|---|---|---|
 | 0.1 | 2026-11-26 | Privacy officer | Initial draft for review |
 | 0.2 | 2026-11-26 | Privacy officer | Added access requests to Section 3, and the four controls the charter now holds |
+| 1.0 | 2028-12-31 | Privacy officer | Approved by the Configuration Control Board with the PII inventory, roles, and the correction request process |
 
 ---
 
@@ -81,7 +82,7 @@ This charter covers every collection, use, retention, disclosure, and disposal o
 | Correcting | Section 3 sets out the correction process. |
 | Training | Section 2 names who takes role-based privacy training. |
 
-**The inventory.** The privacy officer keeps a standing inventory of every system and store that processes personal information. Each one is tagged in Jira Service Management Assets, and the PIA's intake adds a system when it starts processing personal information. The inventory names each system's data steward and the downstream systems that receive its records. It is living data in Assets, not a list in this charter.
+**The inventory.** The privacy officer keeps a standing inventory of every system and store that processes personal information. Each one is tagged in Jira Service Management Assets, and the PIA's intake adds a system when it starts processing personal information. The inventory names each system's data steward and the downstream systems that receive its records. It is living data in Assets, not a list in this charter. The [privacy program record](https://github.com/jessestarkey/Kestrel/blob/main/tools/privacy/program.yaml) stands in for those Assets entries. A [check](https://github.com/jessestarkey/Kestrel/blob/main/tools/privacy/check_program.py) in the Validate infrastructure workflow holds it to the PIA, so each collection has one system of record and records flow only to systems or parties the PIA names.
 
 ---
 
@@ -89,7 +90,7 @@ This charter covers every collection, use, retention, disclosure, and disposal o
 
 *Traces to CO-4.1.2.*
 
-**The privacy officer.** The privacy officer, in the program office, is accountable for KESTREL's privacy program. This is a named role with authority, not a duty added to another job. The privacy officer approves the PIA with the component privacy office, approves each training set's handling, decides PIA referrals, adjudicates disputed corrections, and reports breaches. The privacy officer reports to the program manager, who is accountable for KESTREL's privacy risk. Program legal counsel advises on each.
+**The privacy officer.** The privacy officer, in the program office, is accountable for KESTREL's privacy program. This is a named role with authority, not a duty added to another job. The program manager appoints the privacy officer by letter, filed in the appointment register under the Governance Program Charter's Section 2, and the letter gives the role half of a full-time position. The privacy officer approves the PIA with the component privacy office, approves each training set's handling, decides PIA referrals, adjudicates disputed corrections, and reports breaches. The privacy officer reports to the program manager, who is accountable for KESTREL's privacy risk. Program legal counsel advises on each.
 
 **Data stewards.** Each system that processes personal information has a named steward.
 
@@ -114,15 +115,15 @@ This charter covers every collection, use, retention, disclosure, and disposal o
 
 *Traces to CO-4.1.3.*
 
-**Making a request.** A person who wants to see the information KESTREL holds about them, or believes it is inaccurate, asks through Jira Service Management, or through their data steward. The request is acknowledged within 10 working days, as the Privacy Act requires.
+**Making a request.** A person who wants to see the information KESTREL holds about them, or believes it is inaccurate, opens a Privacy Record Request in Jira Service Management. Their data steward can also open one for them. The request names the records concerned and the correction sought. It is acknowledged within 10 working days, as the Privacy Act requires.
 
 **Where a correction is made.** KESTREL corrects the attributes it holds itself, such as a user's team, role, or contact details. CAC attributes are corrected at their source in DoD's records, and partner attributes by the partner's sponsor. In those cases, the steward tells the person where to go, and KESTREL takes the corrected value at its next synchronization.
 
 **Spreading the correction.** An approved correction is made in the authoritative record, Active Directory for account attributes. The steward then confirms it reached every downstream system the inventory lists, such as Entra ID, CyberArk, and the service desk.
 
-**Disputes.** A correction the steward declines, or one that reaches a system outside the steward's authority, goes to the privacy officer to decide. The person is told the outcome and, if declined, the reason.
+**Disputes.** A correction the steward declines, or one that reaches a system outside the steward's authority, goes to the privacy officer to decide. The person is told the outcome and, if declined, the reason. A person whose amendment is denied may appeal to the DoD component privacy office, which decides appeals for the component. A request that questions whether KESTREL should hold the information at all goes to the PIA intake instead.
 
-**The record.** Every request is logged in Jira Service Management with its disposition, including declined requests. The privacy officer reviews the log each year, which shows that requests are actually reviewed rather than granted by default.
+**The record.** Every request is logged in Jira Service Management with its disposition and the systems notified, including declined requests. The privacy program record carries the log, and its check confirms that each approved correction reached every system the inventory says received the old value. The privacy officer reviews the log each year, which shows that requests are actually reviewed rather than granted by default.
 
 ---
 
@@ -130,17 +131,19 @@ This charter covers every collection, use, retention, disclosure, and disposal o
 
 This charter is approved, versioned, and republished through the governance program's policy lifecycle, like every other program policy.
 
-**Approved By:** Pending. Program legal counsel and the component privacy office review version 0.1, and the Configuration Control Board approves it in Phase 2.
+**Approved By:** The Configuration Control Board, chaired by the chief engineer, in [CCB-2027-161](Configuration-Control-Board-Decision-Log), after review by program legal counsel and the component privacy office.
 
 **Circulated To:** the data stewards, the intelligence mission leads, the Data Team, IT Operations, the Security Team, the ML Team, and the component privacy office.
 
-**Approval Date:** Pending.
+**Approval Date:** 2028-12-31.
 
 ---
 
 ## Periodic Review and Revision
 
-**Review Cadence:** Annually, as a floor.
+**Review Cadence:** Annually, as a floor, from the charter's approval. *Traces to CO-4.1.4.*
+
+**What the review covers.** The privacy officer reviews the charter, the policy and procedures, the role and steward assignments, the inventory, and the request log. The review asks whether the procedures still match how KESTREL operates, not whether people follow them, which is the internal audit's question. A system whose processing has outgrown its last assessment goes to the PIA's reassessment. A gap such as an unfunded steward position goes to the risk register. Each review is recorded in the privacy program record, and the check fails once a year passes without one.
 
 **Revision Triggers:**
 - A change in what KESTREL collects, such as a new sensor or a new kind of record

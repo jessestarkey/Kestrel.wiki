@@ -17,8 +17,8 @@ This plan sets how KESTREL keeps its mission running through a disruption and re
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| CP Version | 1.1 |
-| Date | 2028-12-13 |
+| CP Version | 1.2 |
+| Date | 2028-12-31 |
 | Prepared By | Platform Team lead, with Fleet Operations for the fleet and ground segment sections and each team for its restoration order |
 | Reviewed By | ISSM |
 | Approved By | Configuration Control Board, chaired by the chief engineer |
@@ -43,6 +43,7 @@ This plan sets how KESTREL keeps its mission running through a disruption and re
 | 0.11 | 2028-08-05 | Platform Team lead | Confirmed the recovery objectives, and added backup policy binding, service exports, compliance monitoring, and restore testing to Sections 4 and 5 |
 | 1.0 | 2028-09-11 | Platform Team lead, with Fleet Operations | Approved by the board. Added the gap analysis and reissue to Section 1, the roster to Section 2, integrity checks, the posture dashboard, destructive operations, and geographic protection to Section 4, and sharing during a disruption to Section 7 |
 | 1.1 | 2028-12-13 | Platform Team lead, with Fleet Operations | Added the manual procedures, observable triggers, and drills to Section 5, and rewrote the alternate site and telecommunications in Section 6 |
+| 1.2 | 2028-12-31 | Platform Team lead, with Fleet Operations | Added the clean-state gate to Section 3, the failover exercise plan, the tabletop, and its findings to Section 5, and a backup releasing authority to Section 7 |
 
 **Handling.** *Traces to RC-4.1.1.* This plan would help an adversary who obtained it, since it names the critical assets, the restoration order, and who acts during a disruption. It is marked CUI and kept in a restricted space in KESTREL's Confluence, readable only by the holders under Approval. Only the Platform Team lead, Fleet Operations' operations lead for the fleet sections, and the ISSM can edit it. The printed copies are kept locked at each site, and a superseded printed copy is destroyed when its replacement arrives. Confluence's audit log records every view and change.
 
@@ -152,7 +153,7 @@ Raw collection has an extra safeguard. Aircraft storage modules keep each record
 9. The mission applications, the partner API, and the service desk
 10. Systems at the 7-day objective, last
 
-**The known state.** Each system is restored to its last backup from before the disruption. After an incident, the IRP's lead names a backup from before the compromise. A restored system returns to service only when it passes these checks:
+**The known state.** Each system is restored to its last backup from before the disruption. After an incident, no restore of a system starts until the IRP's clean-state gate approves its source. The gate takes the newest source that predates the earliest confirmed adversary activity and passes a scan for the incident's indicators. With none, the system is rebuilt from its golden image or OpenTofu root, and only its data is restored. A restored system returns to service only when it passes these checks:
 
 - Its image and configuration match their signed baselines
 - A compliance scan passes under the CMP
@@ -240,7 +241,7 @@ One gap remains open. Gap `RG-001` covers the documentation platform and vulnera
 
 ## 5. Restoration Testing and Manual/Degraded-Mode Fallback
 
-*Traces to RC-3.2.1, RC-3.2.2, RC-3.5.1, RC-3.5.2, and RC-3.5.3.*
+*Traces to RC-3.2.1, RC-3.2.2, RC-3.3.1 to RC-3.3.3, RC-3.5.1, RC-3.5.2, and RC-3.5.3.*
 
 **Restore testing.** Each quarter, the Platform Team restores a sample from every objective, using only the written procedure. The [restore testing strategy](https://github.com/jessestarkey/Kestrel/blob/main/infra/backup/restore-testing.yaml) names each quarter's sample, which rotates so a year reaches every system at the 4-hour objective, every service export, and, from Phase 3, the fleet's captures. Every test restores into a network with no route to production, and first restores or reaches the directory, the backup key manager, and the hubs' rule base. Someone other than the procedure's author performs each restore. Each step taken outside the procedure is raised as a defect against it rather than fixed in the moment. Each restore's elapsed time and data lost go into the objective validation register under Section 3, and a check fails a quarter's record that misses any of these rules.
 
@@ -250,6 +251,16 @@ One gap remains open. Gap `RG-001` covers the documentation platform and vulnera
 - **The fleet, from Phase 3.** Fleet Operations restores fleet captures to the spares or the simulator.
 
 A failed test is a finding, and the restore procedure is fixed before the next quarter.
+
+**Failover exercises.** *Traces to RC-3.3.1.* Once a year, KESTREL fails its mission-critical systems over and runs the mission from the alternate site, then fails back. The [exercise register](https://github.com/jessestarkey/Kestrel/blob/main/tools/contingency/exercises.yaml) holds the plan, and a check in the Validate infrastructure workflow holds this section to it. The exercise cannot run until US Gov Arizona holds the rebuild prerequisites, which POAM-2028-002 builds by 2029-02-28. Its third milestone rebuilds one spoke there as a rehearsal, which does not count as this exercise. The first exercise is planned for 2029-05-14 to 2029-05-17, and the cycle closes by 2029-06-30.
+
+- **Scope.** Every system staged at the alternate site fails over to its standby. The source repository and its runners, one mission team's prod spoke, and Platform Prod's vault and registry are rebuilt in US Gov Arizona. The stations take part on the simulator, and the operating sites' admission control in discussion only.
+- **How it runs.** The people who would staff a real activation run it from the alternate site's privileged access workstations, which surfaces badge, image, and license problems. The IRP's incident lead role, the CSSP, Microsoft, and the circuit carriers take part. The mission runs from the site for 8 hours, including one planned sortie on the simulator.
+- **Success.** Each 4-hour system is in service within 4 hours with at most 15 minutes of data lost, and each 24-hour system in scope within 24 hours. Failback returns every system to the data center with nothing lost from the operating period. Each measurement goes to the objective validation register under Section 3.
+
+**Tabletops.** *Traces to RC-3.3.2.* Every half year, the contingency roles walk this plan against a realistic disruption, without failing over any live system. The ISSM facilitates, since the ISSM holds no contingency role and so never decides as well. Each tabletop tests who may declare activation, the order of restoration, and the handoffs between roles. Every decision the group could not reach is recorded as a finding. The first tabletop is recorded in the exercise register, and the next two close by 2029-06-30 and 2029-12-31.
+
+**Exercise findings.** *Traces to RC-3.3.3.* Every defect either exercise exposes is logged against what is responsible for it, with an owner and a due date before that exercise's next cycle. A defect in a CP section revises this plan, and one in a procedure or the printed roster revises that procedure. An architecture defect is carried by its POA&M item, and a missed objective by a gap in the objective validation register. A finding closes only with what changed, so none is carried forward as a known limitation. These findings stay apart from the IRP's improvement register, since they feed this plan and its owner.
 
 **Manual fallbacks.**
 
@@ -347,7 +358,7 @@ Services at the 4-hour objective in the cloud recover into each spoke's recovery
 
 | Recipient | May be told | Released by | Through |
 |---|---|---|---|
-| A partner nation | That a release is delayed, and when it is expected | Program manager | The foreign disclosure officer, first |
+| A partner nation | That a release is delayed, and when it is expected | Program manager, or the chief engineer if the program manager cannot be reached | The foreign disclosure officer, first |
 | The parent organization or another agency giving mutual aid | The services down, the sites affected, and the help asked for | Program manager | The recovery coordinator |
 | Microsoft or a circuit carrier | Only the service or circuit identifiers its restoration needs | Recovery coordinator | The carrier's or provider's support channel |
 | The CSSP | What it needs to monitor the recovery, under its service agreement | ISSM | The IRP's channels |
