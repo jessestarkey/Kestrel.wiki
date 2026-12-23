@@ -13,8 +13,8 @@ This plan consolidates KESTREL's identity assurance levels, authentication and s
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| AMP Version | 2.17 |
-| Date | 2028-12-31 |
+| AMP Version | 2.19 |
+| Date | 2029-02-17 |
 | Prepared By | KESTREL ISSM, with the Platform Team's Tier 0 administrators and IT Operations |
 | Approved By | Configuration Control Board, chaired by the chief engineer |
 | Source SADD Version | 0.4 |
@@ -60,6 +60,8 @@ This plan consolidates KESTREL's identity assurance levels, authentication and s
 | 2.15 | 2028-11-24 | KESTREL ISSM | Added the access review scope, reviewers, setup, evaluations, outcome actions, and reminders to Section 6, and session risk, continuous access evaluation, token binding, and concurrent sessions to Section 7 |
 | 2.16 | 2028-11-24 | KESTREL ISSM | Removed the expired IdenTrust ECA Component S23 authority from the Appendix's approved external certificate authorities |
 | 2.17 | 2028-12-31 | KESTREL ISSM | Added dormant, orphaned, and duplicate account handling to Section 4, and identity threat monitoring to Section 7 |
+| 2.18 | 2029-02-17 | KESTREL ISSM | Added partner identity provider federation to Section 2, and the equipment credential gateway and window rotation to Section 3 |
+| 2.19 | 2029-02-17 | KESTREL ISSM | Added the WidePoint ORC ECA 9 issuing authority to the Appendix's approved external certificate authorities, as ECA 8's successor |
 
 ---
 
@@ -126,6 +128,8 @@ The structure is held as code. The OU tree is the [`ad_structure`](https://githu
 **Primary authenticators.** Every person authenticates with a hardware certificate, namely the CAC for DoD staff, performers, the CSSP, and penetration testers, and a partner PKI or ECA certificate for partners and vendors. Cloud sign-in uses Microsoft Entra certificate-based authentication, and data center sign-in uses Active Directory smart card logon. No user role has a password path. SMS, voice, email, and Microsoft Authenticator are disabled in the tenant, so no weaker method can stand in for the certificate. FIPS 140-3 validated hardware keys, namely YubiKey 5 FIPS Series keys, are used only for the cloud break-glass accounts under Section 11.
 
 **Trusted certificate authorities.** Entra ID accepts a certificate only from an authority in its trust store, which [`external-trust.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/identity/external-trust.yaml) lists with each authority's CRL and the group allowed to use it. DoD PKI authorities serve every user, ECA authorities serve only vendors, and the break-glass CA serves only the break-glass accounts. Entra ID checks each certificate against its authority's CRL and refuses an authority without one. The offline break-glass CA is the one exemption, because a recovery may have lost the server that publishes its CRL. A CAC finds its account by the principal name in the certificate, and an ECA certificate by its subject key identifier. Each vendor certificate therefore signs in one account only.
+
+**Partner identity providers.** *Traces to ID-1.2.3.* A partner nation whose memorandum of agreement names its own identity provider, rather than its PKI, federates it with Entra ID for guest users over SAML. The [external trust register](https://github.com/jessestarkey/Kestrel/blob/main/infra/identity/external-trust.yaml) pins each provider's issuer, sign-in address, metadata address, and signing certificate, all inside the nation's own domains. KESTREL reads only two claims, a persistent NameID and the email address. Every other claim is dropped, roles and groups included, so a partner cannot grant access by asserting a role. Roles come only from the access package the user's KESTREL sponsor approves, and the affiliation and nation come from the sponsor record and the agreement. Entra ID renews the signing certificate from the metadata address 30 days before it expires, and a check fails 60 days before expiry, so IT Operations and the nation's KESTREL sponsor confirm the renewal first. A federation is created only after its agreement is signed, by an [IT Operations script](https://github.com/jessestarkey/Kestrel/blob/main/infra/identity/federation_request.py) that refuses an unsigned one. Partner Nation B's provider is staged on these terms. Its agreement requires the provider to sign users in with the nation's PKI card, which Entra ID cannot itself confirm from the assertion.
 
 **Step-up.** A fresh certificate authentication is required for four actions. Two are activating any Tier 0 or Tier 1 role and approving a release to a partner nation. The others are approving an AI agent's action that affects a flight and approving a change in the Configuration Control Board's queue.
 
@@ -206,7 +210,9 @@ KESTREL runs no chat tool inside the boundary, so there is no chat surface to sc
 
 **OT and legacy devices.** The [OT device register](https://github.com/jessestarkey/Kestrel/blob/main/infra/identity/ot-devices.yaml) records how each class of fleet device proves what it is, and what replaced its vendor-default credentials. Every default is replaced with a credential unique to the device and vaulted in the ground segment safe, or else removed or disabled, before the device joins any network. Aircraft and ground control stations hold a certificate from the aircraft and station profile, under a constrained lifecycle. Each certificate is valid for two years, enrolled with the manufacturer's tool during a maintenance window, and renewed in the first window falling 90 days before expiry. That lead spans three monthly windows, so one missed window does not let a certificate lapse. Launch and recovery equipment, the ground segment's switches and firewall, and the site services hold no certificate, so they are identified by network signals. These are the registered hardware address, a switch port bound to it, the Guardian sensor's learned profile, and the zone the zone model assigns. A Splunk detection raises any device the register does not hold, and any registered device seen outside its zone. Datalink terminals prove themselves with the datalink keys, rotated as the KMP sets.
 
-Rotation of those certificates, of vendor gateway credentials, and of any credential remediated on fleet equipment rides the next maintenance window rather than a continuous cadence.
+**Gateway for equipment that cannot authenticate.** *Traces to ID-3.7.3.* Launch and recovery controllers hold no credential of their own, so each is reachable only through its site's operational ground control station. The station proves itself with its program PKI certificate at every admission, and the ground segment firewall admits sessions into the launch zone only from the stations zone over conduit C2. For maintenance, the station's maintenance function presents the controller's vaulted password, which a maintainer checks out for one window after signing in with a CAC. A check fails if any other conduit rule reaches the launch zone.
+
+**Rotation in maintenance windows.** *Traces to ID-3.7.5.* Fleet credentials rotate only inside Fleet Operations' weekly maintenance window, because a live change can interrupt a flight. CyberArk's CPM changes every vaulted ground segment password under the KESTREL-GroundSegment-Window platform, every 90 days and after every checkout. The platform allows changes only on Tuesdays from 02:00 to 06:00 UTC, the window the zone model defines, so no password is older than 97 days. Controller maintenance passwords, which the station gateway presents, rotate the same way. Constrained certificates renew by their 90-day lead above, and datalink keys follow the KMP. The [OT device register](https://github.com/jessestarkey/Kestrel/blob/main/infra/identity/ot-devices.yaml) holds the schedule, and a check holds the platform to the window.
 
 ---
 
@@ -490,7 +496,7 @@ These are maintained as data in Entra ID, Active Directory, CyberArk, and Keyfac
 
 A display name reads "prefix surname, given name". The prefixes are CTR for performers, CSSP, PEN for penetration testers, VND for vendors, and PTR for partners, while government staff carry none. A foreign national's prefix is followed by the citizenship code, such as "PTR GBR".
 
-**Approved External Certificate Authorities** *(ID-1.2.1)*: ECA Root CA 4, with the WidePoint ORC ECA 8 issuing authority, scoped to vendor engineers. IdenTrust ECA Component S23 left the list when it expired on 2028-11-14, and an IdenTrust successor joins only through the change process. Partner PKIs join from Phase 3, as each nation's memorandum of agreement names them. [`external-trust.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/identity/external-trust.yaml) holds the list, and Entra ID's trust store is built from it.
+**Approved External Certificate Authorities** *(ID-1.2.1)*: ECA Root CA 4, with the WidePoint ORC ECA 8 and WidePoint ORC ECA 9 issuing authorities, scoped to vendor engineers. ECA 9 joined under CCB-2027-171 as ECA 8's successor, and ECA 8 leaves the list when it expires on 2029-03-02. IdenTrust ECA Component S23 left the list when it expired on 2028-11-14, and an IdenTrust successor joins only through the change process. Partner PKIs join from Phase 3, as each nation's memorandum of agreement names them. [`external-trust.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/identity/external-trust.yaml) holds the list, and Entra ID's trust store is built from it.
 
 **Assurance-Level-to-Resource-Sensitivity Mapping** *(ID-2.1.2)*:
 

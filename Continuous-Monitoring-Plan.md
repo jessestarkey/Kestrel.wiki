@@ -15,8 +15,8 @@ This plan sets what KESTREL monitors, how often each control is checked and asse
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| ConMon Version | 1.2 |
-| Date | 2028-09-29 |
+| ConMon Version | 1.3 |
+| Date | 2029-02-17 |
 | Prepared By | KESTREL ISSM, with the Platform Team and the Security Team as owners of the monitoring tools |
 | Approved By | The AO, as the interim plan, on 2027-11-27 |
 | Source SADD Version | 1.0 |
@@ -32,6 +32,7 @@ This plan sets what KESTREL monitors, how often each control is checked and asse
 | 1.0 | 2027-11-27 | KESTREL ISSM | Re-dated the tailoring action 3 metric to 2028-12-31, started each metric in its producing outcome's phase, named who schedules checks before CO-1.2 exists, and approved by the AO as the interim plan |
 | 1.1 | 2028-07-18 | KESTREL ISSM | The first annual review. Read all 36 metrics, set the yearly review in Section 5, and proposed six changes for the full plan |
 | 1.2 | 2028-09-29 | KESTREL ISSM | Added the compliance status store and the tracking of each compliance finding to Section 4 |
+| 1.3 | 2029-02-17 | KESTREL ISSM | Added the evidence completeness and quality review to Section 4 |
 
 ---
 
@@ -163,7 +164,9 @@ The Security Team has confirmed it can staff these frequencies. A frequency nobo
 
 **Evidence.** Every result is filed in the program evidence repository, held in immutable Blob storage, under Compliance Evidence Collection and Retention (`CO-1.3`). Each artifact is tagged to its control and outcome. Fleet and OT evidence is entered by hand after each maintenance window.
 
-**Feeding each assessment.** Before each cycle, the ISSOs check the repository for gaps and stale artifacts. The ISSM hands the SCA the monitoring results for the cycle's controls. The SCA's Security Assessment Plan then tests what monitoring does not already show, rather than repeating it.
+**Checking the evidence first.** *Traces to CO-1.3.3.* At least 30 days before each cycle in the assessment calendar opens, an ISSO runs the [completeness report](https://github.com/jessestarkey/Kestrel/blob/main/tools/evidence/completeness.py) for the cycle's controls. It lists controls with no evidence apart from controls whose evidence has passed its window. A missing control is a collection gap, sent to the activity that should have filed, and a stale one is a cadence problem, sent to the cycle that should have run. Automation cannot tell whether a record shows what it is tagged as showing, so the ISSO then samples at least five of the cycle's records by hand. A record that does not show its control becomes a follow-up task. Each review is filed in [`quality.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/tools/evidence/quality.yaml), and a check fails a cycle whose review is late. The first reviews fall due 2029-06-01, ahead of the cycles opening on 2029-07-01.
+
+**Feeding each assessment.** The ISSM hands the SCA the monitoring results for the cycle's controls. The SCA's Security Assessment Plan then tests what monitoring does not already show, rather than repeating it.
 
 ---
 

@@ -6,7 +6,7 @@ This page lists every exception to a KESTREL policy, standard, or procedure, whe
 
 **NIST Control Mapping:** None. The SABER leaves Policy Exception Management unmapped.
 
-*Traces to GV-2.2.1 and GV-2.2.2.*
+*Traces to GV-2.2.1, GV-2.2.2, and GV-2.2.3.*
 
 **How it is kept.** This page is generated from [`register.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/tools/exceptions/register.yaml) and the registers it indexes. A [check](https://github.com/jessestarkey/Kestrel/blob/main/tools/exceptions/check.py) in the Validate infrastructure workflow fails when an exception passes its end date, runs longer than 1 year from its approval, or lacks its owner, approver, or compensating measures. It reports each exception that ends within 30 days, so the owner can remediate, re-justify, or escalate it in time. It also fails when an exception-shaped list appears anywhere in the repository outside this index.
 
@@ -24,8 +24,31 @@ Every exception in force, from every register. An exception that is recorded but
 
 | Register | Exception | Owner | Approved by | Approved | Ends | Renewals |
 |---|---|---|---|---|---|---|
-| Threat prevention promotion extensions | CCB-2027-097 | Security Team | Security Team (ISSO, Kendra Voss) | 2028-10-30 | 2029-01-31 | 0 |
 | Hardening waivers | HW-001 | Platform Team | CCB-2027-130 | 2028-08-24 | 2029-02-28 | 0 |
+
+---
+
+## Trends
+
+The ISSM reports the exception population to the steering committee every 3 months, from 2029-06-30, and the report feeds the Security Program Metrics/Posture Dashboard for Leadership Reporting. The report groups exceptions by the requirement they depart from, not by who asked, since repeated exceptions to one requirement point at the requirement. A requirement or control family holding 3 exceptions, or an exception renewed 3 times, is a design signal the committee sends to the requirement's owner. The groupings below cover the exceptions in force, and [`trends.py`](https://github.com/jessestarkey/Kestrel/blob/main/tools/exceptions/trends.py) adds each one's age and renewal count for the quarter's report.
+
+| Requirement | Exceptions | Most renewals | Earliest approved |
+|---|---|---|---|
+| AP-2.16, Hardening waivers | 1 | 0 | 2028-08-24 |
+
+| Control family | Exceptions | Most renewals | Earliest approved |
+|---|---|---|---|
+| CM | 1 | 0 | 2028-08-24 |
+
+| Owner | Exceptions | Most renewals | Earliest approved |
+|---|---|---|---|
+| Platform Team | 1 | 0 | 2028-08-24 |
+
+**Design signals in force:** None.
+
+**Reports filed:**
+
+None yet. The first falls due 2029-06-30.
 
 ---
 
@@ -45,7 +68,7 @@ Each tool register stays where its tool reads it. The outcome named beside it se
 | File transfer exception | DA-2.3 | [`infra/transfer/paths.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/transfer/paths.yaml) | 0 | 1 | None |
 | Hardware sourcing exceptions | GV-3.4 | [`tools/provenance/sources.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/tools/provenance/sources.yaml) | 0 | 0 | None |
 | DLP rule exceptions | DA-1.5 | [`infra/dlp/rules.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/dlp/rules.yaml) | 0 | 0 | 30 days |
-| Threat prevention promotion extensions | NE-3.2 | [`infra/network/threat-prevention.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/threat-prevention.yaml) | 1 | 0 | None |
+| Threat prevention promotion extensions | NE-3.2 | [`infra/network/threat-prevention.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/threat-prevention.yaml) | 0 | 0 | None |
 | Training platform rule deviations | AI-4.8 | [`infra/pipeline/training.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/pipeline/training.yaml) | 0 | 0 | 180 days |
 | Policy exceptions | GV-2.2 | [`tools/exceptions/register.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/tools/exceptions/register.yaml) | 0 | 0 | None |
 

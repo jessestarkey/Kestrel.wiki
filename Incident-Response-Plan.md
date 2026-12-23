@@ -17,8 +17,8 @@ This plan governs how KESTREL responds to an adversary, from declaring an incide
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| IRP Version | 1.11 |
-| Date | 2028-12-31 |
+| IRP Version | 1.12 |
+| Date | 2029-02-17 |
 | Prepared By | KESTREL ISSM, with Fleet Operations, the ML Team, the CSSP, the PSO, and program counsel |
 | Approved By | Configuration Control Board, chaired by the chief engineer, for the interim IRP |
 | Source SADD Version | 1.0 |
@@ -43,6 +43,7 @@ This plan governs how KESTREL responds to an adversary, from declaring an incide
 | 1.9 | 2028-11-24 | KESTREL ISSM | Rewrote evidence handling and forensics in Section 4, and added fleet containment with its approval routing and runbook to Section 5 |
 | 1.10 | 2028-12-13 | KESTREL ISSM | Added the response team register to Section 1, severity and paging to Section 2, reporting and disclosure to Section 3, the SOAR playbooks to Section 5, and the spillage register to Section 6 |
 | 1.11 | 2028-12-31 | KESTREL ISSM | Added account containment, eradication, and the return to service to Section 5 |
+| 1.12 | 2029-02-17 | KESTREL ISSM | Added the criticality feed to Section 2, automated evidence collection to Section 4, and network isolation to Section 5 |
 
 **Handling.** This plan would help an adversary who obtained it, since it names who acts, how fast, and through which channels. It is marked CUI and kept in a restricted space in KESTREL's Confluence, readable only by the circulation list under Approval and editable only by the ISSM and the ISSOs. Printed copies are not made. Confluence's audit log records every view and change, and a copy exported for the CSSP travels only over the encrypted channel in its service agreement.
 
@@ -83,7 +84,7 @@ The [response team register](https://github.com/jessestarkey/Kestrel/blob/main/i
 
 ## 2. Incident Classification, Severity, and Escalation Triggers
 
-*Traces to RS-1.5.1, RS-1.5.2, RS-2.4.1, RS-2.5.1 to RS-2.5.3, DE-1.7.3, and DA-1.4.3.*
+*Traces to RS-1.5.1, RS-1.5.2, RS-2.4.1, RS-2.4.2, RS-2.5.1 to RS-2.5.3, DE-1.7.3, and DA-1.4.3.*
 
 **Asset mission criticality.** *Traces to RS-2.4.1.* Each asset carries a mission-criticality tag in Jira Service Management Assets, set from the business impact analysis. The rating is the worse of what the asset's loss and a wrong or compromised output would do. The [business impact classification register](https://github.com/jessestarkey/Kestrel/blob/main/infra/inventory/criticality.yaml) (`infra/inventory/criticality.yaml`) rates every system in the backup coverage baseline and every data store in the data catalog, and names the team accountable for each rating. Applications and models carry their ratings on their own records.
 
@@ -97,6 +98,8 @@ The [response team register](https://github.com/jessestarkey/Kestrel/blob/main/i
 **Keeping the ratings honest.** A rating has two limits. First, no system sits below its floor from the business impact analysis. A process that cannot run without a system lifts it to that process's rating, and one that relies on it less directly lifts it to at least mission-support. That floor keeps indirect assets, such as the directory, DNS, the PKI, and the log pipeline, from being under-rated. Second, no more than 10 systems are mission-critical, so the top level still means respond first. A rating above its floor records why, and a check enforces both limits. Each owning team reviews its ratings each year with the Contingency Plan's owner, and the ISSM approves the register.
 
 The threat models and the VPMP use the same ratings. The Contingency Plan uses recovery objectives instead, which come from outages alone.
+
+**From rating to severity.** *Traces to RS-2.4.2.* The rating reaches each incident as a field, not as a note in the record's body. The hourly inventory sync writes each asset's rating into Enterprise Security's asset lookup as its priority, so every finding on the asset carries its urgency. Enrichment copies the tag from Assets onto the incident record, and the severity model takes it as the input that sets a confirmed compromise's floor. An asset with no rating is treated as mission-essential in all three places, never as the lowest level, so a system missing from the inventory is still escalated. The [criticality feed check](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/check_criticality_feed.py) fails if a level loses its priority or floor, if the order between levels breaks, or if the three defaults disagree.
 
 **Severity.** *Traces to RS-2.5.1.* Severity is computed from four inputs. They are what happened to the asset, given its mission criticality, the sensitivity of the data at risk, the incident's scope, and whether it can affect an aircraft. Each input sets a floor, and the most severe floor wins. An incident reaching more than one owning team's systems, or the identity provider, is at least severity 2. The [severity model](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/severity.yaml) (`infra/response/severity.yaml`) holds the floors, and [`severity.py`](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/severity.py) computes the result. The Splunk SOAR step that declares an incident runs it, so every record is scored the same way on every shift. The record keeps each input and floor, so anyone can see how its severity was reached. A check scores each statement in the table below and fails if the model disagrees with it.
 
@@ -199,9 +202,9 @@ Each deadline runs from the incident's discovered time, which the record carries
 
 ## 4. Evidence Handling and Legal and Compliance Requirements
 
-*Traces to RS-2.3.2 to RS-2.3.4.*
+*Traces to RS-2.3.1 to RS-2.3.4.*
 
-**Collection.** Defender XDR live response collects memory and files, and a Splunk SOAR playbook takes cloud disk snapshots. Captures never include key material, and datalink crypto modules and HSMs are never imaged. A capture that may hold spilled classified information never enters the evidence store, and goes to the spillage response in Section 6 instead.
+**Collection.** *Traces to RS-2.3.1.* Evidence is collected at declaration and before any containment step, so memory and running state are taken before isolation changes them. The [collection register](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/collection.yaml) sets each host class's captures in volatility order: memory, then processes and connections, then Defender's investigation package, then disk snapshots, then logs. A Splunk SOAR playbook runs them through Defender XDR live response with its own collection identity, which cannot isolate a host. Every isolation playbook runs the same collection step first, and a check fails any playbook that contains a host before collecting from it. Each capture is hashed as it is written to the evidence store. The Tier 0 administrators collect from Tier 0 hosts without a memory image, since those hold key material. Fleet Operations collects from fleet equipment by the manufacturer's procedure, in a maintenance window or after landing, with the operations lead's concurrence. Captures never include key material, and datalink crypto modules and HSMs are never imaged. A capture that may hold spilled classified information never enters the evidence store, and goes to the spillage response in Section 6 instead.
 
 **The evidence store.** *Traces to RS-2.3.3.* Evidence goes to one NetApp StorageGRID bucket under S3 Object Lock in compliance mode, which no one can shorten or lift, the grid's root account included. Its endpoint sits in its own data center segment, which only the security monitoring segment reaches. The bucket is kept out of backup and replication, so each capture exists once, under its lock and its access rules. Only the Security Team holds a grant, and no administrator of a source system can read or remove evidence. The [evidence store register](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/evidence-store.yaml) sets the bucket, its grants, and the rules below, and a [check](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/check_evidence.py) holds them to this section.
 
@@ -249,7 +252,7 @@ Each entry carries the hash of the entry before it, so an edited, removed, or re
 
 ## 5. Containment Authorities
 
-*Traces to DI-5.5.3 to DI-5.5.5, NE-2.7.8, RS-3.1.1 to RS-3.1.3, RS-3.2.2, RS-3.3.1 to RS-3.3.3, RS-3.4.1 to RS-3.4.3, RS-3.6.1, and RS-3.6.2.*
+*Traces to DI-5.5.3 to DI-5.5.5, NE-2.7.8, RS-3.1.1 to RS-3.1.3, RS-3.2.1, RS-3.2.2, RS-3.3.1 to RS-3.3.3, RS-3.4.1 to RS-3.4.3, RS-3.6.1, and RS-3.6.2.*
 
 **Before an analyst reads a finding.** *Traces to DE-3.1.4.* Every finding Splunk Enterprise Security raises goes to Splunk SOAR. The triage playbook for the finding's severity may enrich, tag, open a triage request, join a repeat to the first finding, and page the on-call analyst. Those actions change no system, so they run under the first row below. The [automation register](https://github.com/jessestarkey/Kestrel/blob/main/infra/splunk/automation.yaml) lists them, and a check holds every detection to it. Fleet and ground segment findings take no automated action at all.
 
@@ -258,10 +261,13 @@ Each entry carries the hash of the entry before it, so an edited, removed, or re
 | Action | Disruption | How it runs |
 |---|---|---|
 | Enrich an alert, open a ticket, or send a notification | None | Unattended |
+| Collect evidence from a host before containment | None | Unattended |
 | Isolate a host outside production with Defender XDR | Low | Unattended |
 | Isolate a production host with Defender XDR | High | Security Team approval in the playbook |
 | Move a cloud workload into a Panorama quarantine policy | High | Security Team approval in the playbook |
 | Move a data center host into an ACI quarantine endpoint group | High | Security Team approval in the playbook |
+| Release a quarantined workload or host after the incident lead releases it | High | Security Team approval in the playbook |
+| Block an incident's adversary addresses and domains through the indicator feed | High | Security Team approval in the playbook |
 | Disable an account in Active Directory and revoke its Entra ID sessions | High | Security Team approval in the playbook |
 | Remove an account's eligible and active administrative group memberships | High | Security Team approval in the playbook |
 | Re-enable a contained account after the incident lead releases it | High | Security Team approval in the playbook |
@@ -272,6 +278,8 @@ An approval request carries the incident record, the action requested, its targe
 **The playbooks.** *Traces to RS-3.1.1 to RS-3.1.3.* Each containment playbook automates the SOAR steps of one runbook, in the runbook's order, and the [playbook register](https://github.com/jessestarkey/Kestrel/blob/main/infra/splunk/playbooks.yaml) (`infra/splunk/playbooks.yaml`) lists them. A playbook carries the IRP version its runbook was last reviewed against, so a revised runbook fails a check until its playbook is revised with it. A playbook starts from the incident's SOAR container, which a correlated finding raised. Only the Containment Operators and the CSSP Containment Operators may run one. Every step, including one that waits or is refused, writes its action, target, approver, and result to the incident record. An automated containment can therefore be reconstructed from the record alone.
 
 The class of an action follows the table above. It depends on the target's asset class and the action's consequence, not on the action's name, so the same isolation runs unattended outside production and waits for approval inside it. Before an action that can disrupt a system, a guard refuses what no playbook may touch. The host guard refuses Tier 0 and ungrouped hosts, and the [workload guard](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/workload_guard.py) refuses an asset the containment register prohibits. The [identity guard](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/identity_guard.py) refuses break-glass and Tier 0 accounts, SOAR's own identities, and any service principal SOAR does not own. Each identity SOAR calls a platform with holds only the permissions its actions need. Splunk raises any step of the high class that ran with no approval recorded, unless the CSSP ran it under its own authority.
+
+**Network isolation.** *Traces to RS-3.2.1.* Network containment acts at three enforcement points, each through its own API, as the [isolation register](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/isolation.yaml) sets out. At the hub firewalls, a tag on the address places it in the `kestrel-quarantine` dynamic group, whose deny rules come before every allow rule. In the data center fabric, an IP attribute moves the host into its segment's quarantine endpoint group, which stops it reaching other segments and other quarantined hosts. A data center host takes both, the firewall tag first. A contained host keeps two paths, its logs to security monitoring and its Defender sensor's channel to the tenant, and it is administered out of band. Tier 0, the IT/OT DMZ, the management network, security monitoring, and the forensics segment have no quarantine group, and each is contained the way the register names. An incident's confirmed adversary addresses and domains are blocked through the indicator feed for 30 days, which carries them to the firewall list, the DNS response policy zone, and Defender for Endpoint. The firewall list refreshes within the hour, and the other two load in the same run. Each action has its reversal, and a release waits for the incident lead's release on the incident record and the Security Team's approval. No playbook acts on network access control, which runs only at the operating sites. Traffic between two hosts in one cloud spoke subnet passes no point a playbook can change, so Defender XDR isolation covers it until each spoke has a quarantine security group.
 
 **Containing an account.** *Traces to RS-3.2.2.* The incident lead records one of two determinations on the incident record, and each starts its own playbook. A compromised account is contained alone. A holder the incident identifies as a significant risk loses every account carrying their DoD ID number, and the ISSM joins that determination when an ISSO leads. The [account containment register](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/account-containment.yaml) holds both. The account is disabled within 1 hour of the determination, at any hour.
 

@@ -13,8 +13,8 @@ This charter sets out how KESTREL is governed. It covers KESTREL's policies, its
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| Charter Version | 0.8 |
-| Date | 2028-12-31 |
+| Charter Version | 0.9 |
+| Date | 2029-02-17 |
 | Prepared By | PMO ISSE, with the ISSM, the program manager, and the chief engineer |
 | Approved By | Each section's own authority, as listed under Approval |
 | Source SADD Version | 0.5 |
@@ -33,6 +33,7 @@ This charter sets out how KESTREL is governed. It covers KESTREL's policies, its
 | 0.6 | 2028-07-18 | PMO ISSE | Expanded policy retirement and supersession in Section 1 |
 | 0.7 | 2028-10-18 | PMO ISSE | Approved Section 3, the steering committee, with its membership, decision authority, decision log, and posture dashboard |
 | 0.8 | 2028-12-31 | PMO ISSE | Added the privacy officer appointment to Section 2, the zero trust assessment and roadmap to Section 6, and steering committee meeting SC-2028-05 with decisions GOV-2028-017 and GOV-2028-018 to Section 3 |
+| 0.9 | 2029-02-17 | PMO ISSE | Added the policy as code index to Section 1 and exception trend reporting to Section 5 |
 
 ---
 
@@ -44,7 +45,7 @@ This charter is the single reference for KESTREL's governance leadership. It bin
 
 ## 1. Purpose, Scope, and Policy Framework
 
-*Traces to GV-1.1.1, GV-1.1.2, GV-1.1.3, GV-2.1.1, GV-2.1.2, GV-2.1.3, and GV-2.1.4.*
+*Traces to GV-1.1.1, GV-1.1.2, GV-1.1.3, GV-2.1.1, GV-2.1.2, GV-2.1.3, GV-2.1.4, and GV-2.1.5.*
 
 **NIST Control Mapping:** PM-1 (partial).
 
@@ -96,6 +97,8 @@ This charter is the single reference for KESTREL's governance leadership. It bin
 **Publication.** An approved document is published in Confluence, whose page history is its version control. Every population the document binds reads it through a KESTREL account. Only the document's owner and the ISSM may publish a page, under the space's page restrictions. A generated page, such as the System Security Policy, is published only by the pipeline's service account from the reviewed main branch, over transfer path T10. Every page carries its version, date, and approving authority in its Document Control table, and a version history whose last row matches them. No path carries documents into the ground segment, so its stations hold printed copies of the documents that bind them. Each copy shows its version and date, and Fleet Operations' operations lead replaces it within 5 business days of a new version.
 
 **Retirement.** A new version names the version it supersedes in its version history. The superseded version leaves Confluence's working space the day the new one is published, and is archived read-only for 6 years. A document retired with no successor names the document, decision, or change that ends the need for it. Either way, the authority that approves the tier approves the retirement, and every population the document binds is told. Fleet Operations' operations lead collects and destroys the ground segment's printed copies within 5 business days. Policies a machine can enforce are also written as code in GitLab, such as the admission and OPA policies. The code cites the document it enforces, and changes or is removed in the same merge request as that document. The policy framework register lists every retired document with its last version, date, and successor or reason.
+
+**Policy as code.** *Traces to GV-2.1.5.* A statement a system can evaluate is written as code that its enforcement point reads directly, rather than as prose an engineer transcribes. Such a statement names a checkable value, such as a permitted region, a required tag, a minimum TLS version, or an admission rule. The [policy as code index](https://github.com/jessestarkey/Kestrel/blob/main/tools/policy/as-code.yaml) (`tools/policy/as-code.yaml`) lists each one with the standard and section that state it, the values a machine checks, and the Azure Policy, OPA, and Gatekeeper files that enforce it. A [check](https://github.com/jessestarkey/Kestrel/blob/main/tools/policy/check_as_code.py) fails when a policy file enforces no indexed statement, when a statement's phrase leaves its section, or when a value it names no longer appears in the code. Each policy file also cites the activity it implements, so an assessor can follow a rule from the standard to the code and back. The index excludes fielded controllers, since no policy engine runs on a station or an aircraft. Their machine-enforceable rules are the IEC 62443 conduit rules in the CMP's Section 8.
 
 ---
 
@@ -233,7 +236,7 @@ Every letter follows the [Appointment Letter Template](Appointment-Letter-Templa
 
 ## 5. Policy Exception Authority
 
-*Traces to GV-2.2.1 and GV-2.2.2.*
+*Traces to GV-2.2.1, GV-2.2.2, and GV-2.2.3.*
 
 **NIST Control Mapping:** None. The SABER leaves this outcome unmapped, since the exception path serves every policy rather than one control.
 
@@ -253,6 +256,8 @@ The approver is never the team whose delivery the requirement blocks. No excepti
 
 **At expiry.** The owner and the approver are notified 30 days before an exception ends. Before the end date, the owner remediates the departure, re-justifies the exception through a new request, or escalates it. An exception already renewed once goes to the steering committee before it is renewed again. An exception that reaches its end date unresolved fails the check, and one left to expire becomes an open finding.
 
+**Trends.** *Traces to GV-2.2.3.* Each quarter from 2029-06-30, the ISSM reports the exception population to the steering committee. The report groups every exception by the requirement it departs from, its control family, its owner, its age, and its renewal count. Grouping by requirement rather than requester shows when one requirement keeps needing exceptions, which points at the requirement rather than the teams. A requirement or family holding three exceptions, or one exception renewed three times, is a design signal the committee sends to the requirement's owner. The report feeds the leadership posture dashboard, and the ISSM files it in the policy register, where a check fails a quarter that goes unreported.
+
 ---
 
 ## 6. Zero Trust Maturity and Roadmap
@@ -270,12 +275,12 @@ The approver is never the team whose delivery the requirement blocks. No excepti
 **Tracking.** Progress goes to the steering committee each quarter. An entry closes when its outcomes are Done on the board, and the check fails until the closure is recorded and the capability re-rated. The assessment is re-run each year against the department's current target, since that target moves. The [zero trust register](https://github.com/jessestarkey/Kestrel/blob/main/tools/governance/zero-trust.yaml) holds the mapping, the ratings, and the roadmap, and a [check](https://github.com/jessestarkey/Kestrel/blob/main/tools/governance/check_zero_trust.py) in the Validate infrastructure workflow writes the tables below.
 
 <!-- zero-trust:start -->
-The assessment of 2028-12-30 rated 45 capabilities across the seven pillars. 36 are at target level or beyond, and 9 are below it.
+The assessment of 2028-12-30 rated 45 capabilities across the seven pillars. 38 are at target level or beyond, and 7 are below it.
 
 | Pillar | Capabilities | Advanced | Target | Partial | Not met |
 |---|---|---|---|---|---|
-| User | 9 | 3 | 5 | 1 | 0 |
-| Device | 7 | 1 | 4 | 1 | 1 |
+| User | 9 | 3 | 6 | 0 | 0 |
+| Device | 7 | 1 | 5 | 0 | 1 |
 | Application and Workload | 5 | 2 | 3 | 0 | 0 |
 | Data | 7 | 2 | 5 | 0 | 0 |
 | Network and Environment | 4 | 3 | 1 | 0 | 0 |
@@ -284,9 +289,9 @@ The assessment of 2028-12-30 rated 45 capabilities across the seven pillars. 36 
 
 | Rank | Entry | Capability | Rated | Outcomes to finish | Owner | Target |
 |---|---|---|---|---|---|---|
-| 1 | ZT-01 | 1.5 Identity Federation and User Credentialing | Partial | ID-1.2 | IT Operations | 2029-06-30 |
+| 1 | ZT-01 | 1.5 Identity Federation and User Credentialing | Target | ID-1.2 | IT Operations | 2029-06-30 |
 | 2 | ZT-02 | 7.2 Security Information and Event Management | Partial | DE-3.1 | Security Team | 2029-12-31 |
-| 3 | ZT-03 | 2.5 Partially and Fully Automated Asset | Partial | DI-4.8 | IT Operations, with the Platform Team and Fleet Operations | 2029-06-30 |
+| 3 | ZT-03 | 2.5 Partially and Fully Automated Asset | Target | DI-4.8 | IT Operations, with the Platform Team and Fleet Operations | 2029-06-30 |
 | 4 | ZT-04 | 6.2 Critical Process Automation | Target | ID-1.8 | IT Operations | 2029-06-30 |
 | 5 | ZT-05 | 6.3 Machine Learning | Not met | DE-1.6 | Security Team | 2029-06-30 |
 | 6 | ZT-06 | 7.4 User and Entity Behavior Analytics | Not met | DE-1.6 | Security Team | 2029-06-30 |
@@ -341,15 +346,19 @@ The assessment of 2028-12-30 rated 45 capabilities across the seven pillars. 36 
 | GOV-2028-016 | Decision | The Platform Team holds fifteen board conditions due 2028-11-30, four of them on a third miss, because its engineers are on the Arizona backups | The 2028-10 decision log review | Dana Whitfield, program manager | 2028-11-30 | Closed at SC-2028-04 |
 | GOV-2028-017 | Decision | The seven platform threat models will miss their 2028-12-15 milestone, the item's fourth slip, and none of the ten models has reached the register | RISK-2028-003 | Dana Whitfield, program manager | 2028-12-14 | Closed at SC-2028-05 |
 | GOV-2028-018 | Decision | Five cryptographic uses with no validated module, and the RHEL crypto policy change, will miss their 2028-12-22 replacement milestone, which puts POAM-2028-003 past condition C3's 2028-12-31 date | RISK-2028-002 | Dana Whitfield, program manager | 2028-12-14 | Closed at SC-2028-05 |
+| GOV-2029-019 | Decision | The GitLab and Artifactory backup milestone slipped from 2029-01-12 to 2029-02-20, leaving POAM-2028-002 one day of margin before condition C2 | RISK-2028-001 | Dana Whitfield, program manager | 2029-01-29 | Closed at SC-2029-01 |
+| GOV-2029-020 | Decision | The Confluence threat model re-run missed its third date, and POAM-2028-005's completion moved to 2029-04-30 | RISK-2028-004 | Dana Whitfield, program manager | 2029-01-29 | Closed at SC-2029-01 |
+| GOV-2029-021 | Decision | The zero trust roadmap, all of whose entries finish after the department's target date | Governance Program Charter Section 6 and tools/governance/zero-trust.yaml | Jordan Ellery, PMO ISSE | 2029-01-29 | Closed at SC-2029-01 |
+| GOV-2029-022 | Decision | Whether the Phase 4 refit adds a commercial low earth orbit satellite terminal for beyond line of sight command and control | RISK-2029-105 | Ruth Castellanos, chief engineer | 2029-02-16 | Closed at SC-2029-02 |
 
-Meetings held: SC-2028-01 (2028-10-06), SC-2028-02 (2028-10-30), SC-2028-03 (2028-11-14), SC-2028-04 (2028-11-29), SC-2028-05 (2028-12-14).
+Meetings held: SC-2028-01 (2028-10-06), SC-2028-02 (2028-10-30), SC-2028-03 (2028-11-14), SC-2028-04 (2028-11-29), SC-2028-05 (2028-12-14), SC-2029-01 (2029-01-29), SC-2029-02 (2029-02-16).
 <!-- steering-items:end -->
 
 **Security Program Metrics/Posture Dashboard** *(GV-1.4.4)*: The [leadership posture dashboard](https://github.com/jessestarkey/Kestrel/blob/main/infra/splunk/dashboards/leadership-posture.yaml) in Splunk. It reads the risk register, the POA&M, the compliance status store, the AI/ML Governance Posture Report's measures, the detection queue, and this log, and recomputes none of them.
 
 **Board Decision and Escalation Log** *(GV-1.5.3)*: Every change the Configuration Control Board approved, rejected, or escalated, held in Jira with its rationale and source process. It runs from Phase 1, since the board approves the first rule base and plans. The log is kept at [Configuration Control Board Decision Log](Configuration-Control-Board-Decision-Log).
 
-**Policy Exception Register and Trend Report** *(GV-2.2.2 and GV-2.2.3)*: Every granted exception with its owner, approver, compensating measures, and end date, gathered from every register on the [Policy Exception Register](Policy-Exception-Register) page. Requests are held in Jira Service Management. From Phase 3, the ISSM reports exception trends to the steering committee each quarter.
+**Policy Exception Register and Trend Report** *(GV-2.2.2 and GV-2.2.3)*: Every granted exception with its owner, approver, compensating measures, and end date, gathered from every register on the [Policy Exception Register](Policy-Exception-Register) page. Requests are held in Jira Service Management. The quarterly trend report, from 2029-06-30, is filed in [`register.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/tools/exceptions/register.yaml) and grouped on the same page.
 
 **User Acknowledgment Record** *(GV-2.4.2)*: Each user's signed acknowledgment of the rules of behavior, held in Jira Service Management with the signed form. The version, date, and request of the latest signature are also written to the person's account, where the daily sweep reads them, under [`prerequisites.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/identity/prerequisites.yaml).
 

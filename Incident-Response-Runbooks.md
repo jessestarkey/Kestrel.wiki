@@ -16,7 +16,7 @@ These runbooks are the step layer under the [Incident Response Plan](Incident-Re
 
 **Raised by:** A Defender for Storage or Defender for SQL finding of anonymous access, unusual extraction, or access from an unexpected location
 
-**Executed by:** Security Team. **Reviewed against:** IRP version 1.4.
+**Executed by:** Security Team. **Reviewed against:** IRP version 1.11.
 
 **Triage.**
 
@@ -47,7 +47,7 @@ These runbooks are the step layer under the [Incident Response Plan](Incident-Re
 
 **Raised by:** An Entra ID Protection risky workload identity, an anomalous service principal sign-in, or a token used from outside the spoke's network
 
-**Executed by:** Security Team. **Reviewed against:** IRP version 1.4.
+**Executed by:** Security Team. **Reviewed against:** IRP version 1.11.
 
 **Triage.**
 
@@ -78,7 +78,7 @@ These runbooks are the step layer under the [Incident Response Plan](Incident-Re
 
 **Raised by:** A Defender for Cloud resource manager finding, or a detection of a role assignment or policy change outside the pipeline
 
-**Executed by:** Security Team. **Reviewed against:** IRP version 1.4.
+**Executed by:** Security Team. **Reviewed against:** IRP version 1.11.
 
 **Triage.**
 
@@ -109,7 +109,7 @@ These runbooks are the step layer under the [Incident Response Plan](Incident-Re
 
 **Raised by:** A virtual machine or Kubernetes finding of a crypto miner, a reverse shell, or a workload from an image the release gate did not admit
 
-**Executed by:** Security Team. **Reviewed against:** IRP version 1.4.
+**Executed by:** Security Team. **Reviewed against:** IRP version 1.11.
 
 **Triage.**
 
@@ -140,7 +140,7 @@ These runbooks are the step layer under the [Incident Response Plan](Incident-Re
 
 **Raised by:** A Defender for Key Vault finding of unusual access, an access policy change, or access from an unexpected identity
 
-**Executed by:** Security Team. **Reviewed against:** IRP version 1.4.
+**Executed by:** Security Team. **Reviewed against:** IRP version 1.11.
 
 **Triage.**
 
@@ -175,7 +175,7 @@ These runbooks are the step layer under the [Incident Response Plan](Incident-Re
 
 **Raised by:** A snapshot integrity failure in lakeFS, a provenance check failure, or an evaluation regression at certification
 
-**Executed by:** ML Team. **Reviewed against:** IRP version 1.4.
+**Executed by:** ML Team. **Reviewed against:** IRP version 1.11.
 
 **Triage.**
 
@@ -203,7 +203,7 @@ These runbooks are the step layer under the [Incident Response Plan](Incident-Re
 
 **Raised by:** The guardrail's injection finding on a retrieved document, or an output that breaks its system prompt's rules
 
-**Executed by:** ML Team. **Reviewed against:** IRP version 1.4.
+**Executed by:** ML Team. **Reviewed against:** IRP version 1.11.
 
 **Triage.**
 
@@ -230,7 +230,7 @@ These runbooks are the step layer under the [Incident Response Plan](Incident-Re
 
 **Raised by:** Abuse monitoring's jailbreak finding on the foundation model or the analyst assistant
 
-**Executed by:** ML Team. **Reviewed against:** IRP version 1.4.
+**Executed by:** ML Team. **Reviewed against:** IRP version 1.11.
 
 **Triage.**
 
@@ -257,7 +257,7 @@ These runbooks are the step layer under the [Incident Response Plan](Incident-Re
 
 **Raised by:** A registry download or a serving endpoint extraction pattern outside the model's approved consumers
 
-**Executed by:** ML Team. **Reviewed against:** IRP version 1.4.
+**Executed by:** ML Team. **Reviewed against:** IRP version 1.11.
 
 **Triage.**
 
@@ -285,7 +285,7 @@ These runbooks are the step layer under the [Incident Response Plan](Incident-Re
 
 **Raised by:** The output filter's personal information finding, or a user report
 
-**Executed by:** ML Team. **Reviewed against:** IRP version 1.4.
+**Executed by:** ML Team. **Reviewed against:** IRP version 1.11.
 
 **Triage.**
 
@@ -312,7 +312,7 @@ These runbooks are the step layer under the [Incident Response Plan](Incident-Re
 
 **Raised by:** The drift monitor's accuracy or distribution alert on a detection model
 
-**Executed by:** ML Team. **Reviewed against:** IRP version 1.4.
+**Executed by:** ML Team. **Reviewed against:** IRP version 1.11.
 
 **Triage.**
 
@@ -339,7 +339,7 @@ These runbooks are the step layer under the [Incident Response Plan](Incident-Re
 
 **Raised by:** The agent tool-call log showing a call outside the agent's reachable set, a high-risk action without its approval, or a chain of calls it was not granted
 
-**Executed by:** ML Team. **Reviewed against:** IRP version 1.4.
+**Executed by:** ML Team. **Reviewed against:** IRP version 1.11.
 
 **Triage.**
 
@@ -367,7 +367,7 @@ These runbooks are the step layer under the [Incident Response Plan](Incident-Re
 
 **Raised by:** The aircraft's model hash check at load, or behavior outside the model's certified envelope in flight
 
-**Executed by:** Fleet Operations. **Reviewed against:** IRP version 1.4.
+**Executed by:** Fleet Operations. **Reviewed against:** IRP version 1.11.
 
 **Triage.**
 
@@ -395,7 +395,7 @@ These runbooks are the step layer under the [Incident Response Plan](Incident-Re
 
 **Raised by:** The provider's notice of a compromise of the deployment KESTREL uses
 
-**Executed by:** ML Team. **Reviewed against:** IRP version 1.4.
+**Executed by:** ML Team. **Reviewed against:** IRP version 1.11.
 
 **Triage.**
 
@@ -422,7 +422,7 @@ These runbooks are the step layer under the [Incident Response Plan](Incident-Re
 
 **Raised by:** Fleet Operations declares an aircraft lost
 
-**Executed by:** Fleet Operations. **Reviewed against:** IRP version 1.4.
+**Executed by:** Fleet Operations. **Reviewed against:** IRP version 1.11.
 
 **Triage.**
 
@@ -491,6 +491,11 @@ A SOAR action runs only under the IRP Section 5 row it names. A manual action is
 | `dfc-alert-state` | Set a Defender for Cloud finding in progress, resolved, or dismissed | az security alert update --location <region> --name <alert> --status inprogress/resolve/dismiss | Splunk SOAR, unattended | Enrich an alert, open a ticket, or send a notification |
 | `incident-enrich` | Copy the finding's fields, the asset's owner and criticality from Assets, and recent changes onto the incident record | The Splunk SOAR enrichment playbook, through the Jira Service Management request API | Splunk SOAR, unattended | Enrich an alert, open a ticket, or send a notification |
 | `disk-snapshot` | Snapshot a virtual machine's disks into the evidence subscription before anything changes | az snapshot create, run by the RS-2.3 evidence playbook | Splunk SOAR, unattended | Enrich an alert, open a ticket, or send a notification |
+| `evidence-collect` | Capture a host's memory, volatile state, and investigation package into the evidence store, in volatility order | Defender for Endpoint runliveresponse and collectInvestigationPackage, in the order infra/response/collect.py plans | Splunk SOAR, unattended | Collect evidence from a host before containment |
+| `aci-quarantine` | Move a data center host into its segment's quarantine endpoint group, which keeps only its logs and its sensor channel | An IP attribute added to the segment's quarantine endpoint group through the APIC REST API | Splunk SOAR, after Security Team approval | Move a data center host into an ACI quarantine endpoint group |
+| `aci-release` | Return a data center host from its quarantine endpoint group to its segment | The host's IP attribute removed from the quarantine endpoint group through the APIC REST API | Splunk SOAR, after Security Team approval | Release a quarantined workload or host after the incident lead releases it |
+| `workload-release` | Remove a workload or host from the Panorama quarantine group | The quarantine tag unregistered from the address through the XML API | Splunk SOAR, after Security Team approval | Release a quarantined workload or host after the incident lead releases it |
+| `indicator-block` | Block an incident's confirmed adversary addresses and domains at the firewalls, in DNS, and on endpoints | A STIX bundle from infra/response/incident_block.py, merged into the indicator feed by the indicator playbook at once | Splunk SOAR, after Security Team approval | Block an incident's adversary addresses and domains through the indicator feed |
 | `workload-quarantine` | Move a cloud workload into a Panorama quarantine policy | The Panorama quarantine playbook, tagging the workload's address into the quarantine group | Splunk SOAR, after Security Team approval | Move a cloud workload into a Panorama quarantine policy |
 | `account-disable` | Disable a person's account, or every account of a person found to pose a significant risk | The contain-account.yml job template in Ansible Automation Platform, launched by the containment playbook | Splunk SOAR, after Security Team approval | Disable an account in Active Directory and revoke its Entra ID sessions |
 | `session-revoke` | Revoke the account's Entra ID sessions and refresh tokens, so every application asks it to sign in again | Microsoft Graph revokeSignInSessions, through the containment playbook | Splunk SOAR, after Security Team approval | Disable an account in Active Directory and revoke its Entra ID sessions |
