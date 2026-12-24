@@ -15,8 +15,8 @@ This plan sets how KESTREL's components are built, changed, hardened, protected,
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| CMP Version | 1.15 |
-| Date | 2029-04-05 |
+| CMP Version | 1.16 |
+| Date | 2029-05-22 |
 | Prepared By | Platform Team lead, with Fleet Operations for the OT and legacy sections and IT Operations for maintenance, reviewed by the Security Team |
 | Approved By | Configuration Control Board, chaired by the chief engineer |
 | Source SADD Version | 1.0 |
@@ -66,6 +66,7 @@ This plan sets how KESTREL's components are built, changed, hardened, protected,
 | 1.13 | 2028-12-31 | Platform Team lead, with the Security Team | Added correlation, enrichment, indicator tiers, and detection rules as code to Section 11, and the incident record rule |
 | 1.14 | 2029-02-17 | Platform Team lead, with the Security Team | Added discovery reconciliation to Section 1, the quarantine sensor exemption to Section 8, and OT telemetry to Section 11 |
 | 1.15 | 2029-04-05 | Platform Team lead, with the Security Team | Added detection gaps, the detection coverage view, behavior analytics, and OT anomaly content to Section 11 |
+| 1.16 | 2029-05-22 | Platform Team lead, with the Security Team | Added the unpatchable asset register and fleet configuration drift to Section 4, and OT traffic profiles and GNSS spoofing and jamming detection to Section 11 |
 
 ---
 
@@ -249,7 +250,7 @@ It also fails on any asset in the inventory export without an end-of-support dat
 
 ## 4. Hardening Baselines and Frameworks
 
-*Traces to DI-3.1.1, DI-3.1.2, DI-3.1.3, DI-3.1.4, DI-3.1.5, DI-3.2.1 to DI-3.2.5, DI-3.3.1 to DI-3.3.4, DI-3.5.1 to DI-3.5.3, DI-4.4.1 to DI-4.6.2, and NE-1.2.1 to NE-1.2.3.*
+*Traces to DI-3.1.1, DI-3.1.2, DI-3.1.3, DI-3.1.4, DI-3.1.5, DI-3.2.1 to DI-3.2.5, DI-3.3.1 to DI-3.3.4, DI-3.5.1 to DI-3.5.3, DI-4.4.1 to DI-4.7.2, DI-4.9.1 to DI-4.9.3, and NE-1.2.1 to NE-1.2.3.*
 
 **Reference architecture.** KESTREL's secure reference architecture is the system description's hub-and-spoke design, built in the cloud from DoD Mission Landing Zone and held to the DoW Zero Trust Reference Architecture. The SADD records how each outcome conforms to it. A change to the architecture is a change to the system description, approved through Section 2.
 
@@ -265,9 +266,13 @@ It also fails on any asset in the inventory export without an end-of-support dat
 4. The ground segment firewall applies Threat Prevention to those conduits as virtual patching.
 5. Application allow-listing on the device permits only its approved software.
 
-The payload processing workstation would be the one case, if its replacement slips and the AO re-dates CCSD tailoring action 3.
+The [unpatchable asset register](https://github.com/jessestarkey/Kestrel/blob/main/infra/vpmp/unpatchable.yaml) runs this baseline for each such asset, under VPMP Section 4. Its ground segment conduits take a virtual patching profile group, which resets every Threat Prevention match from low to critical, where the fleet's rule sets leave low matches to the vendor's default. Each flaw the asset carries is pinned to its threat IDs. Splunk raises every threat match, refused session, and sensor alert in the asset's zone every five minutes, where the fleet's detections raise only the serious ones every 15 minutes. The payload processing workstation is the one entry. Its replacement was accepted on 2028-12-19, and the AO closed CCSD tailoring action 3 without re-dating it (CCB-2027-168), so it stays disconnected. Fleet Operations validates the pattern on the spare station instead, in a bench maintenance window.
 
 **Fleet firmware.** *Traces to DI-3.5.3.* Each OT device model has an approved firmware version and patch level, taken from the manufacturer's signed release list and recorded in the same register. Assets carries it as the approved firmware attribute on each model's object. OT patching moves a device to this version, and drift detection compares each device's reported version against it. A new version is proved on the spares bench and approved through Section 2 before any fielded device takes it.
+
+**Fleet configuration drift.** *Traces to DI-4.7.1 and DI-4.7.2.* Fleet equipment is never scanned and never takes an agent. Its configuration is read in two read-only ways, which the [fleet drift register](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/ot-drift.yaml) sets for each class. Between windows, the Guardian sensors' asset records give each device's firmware, where the traffic carries it, and the protocols it speaks. In each maintenance window, Fleet Operations exports each station's, launcher's, and terminal's settings with the manufacturer's tool, and an aircraft's loaded model package is read when it connects. A comparison on the IT/OT DMZ's relays checks each capture against four baselines. These are the approved firmware above, the applications the zone model's conduits carry for the device's zone, the certified model packages, and the settings each hardening guide sets. It also raises a device that has gone unread for a day passively, or for eight days by export.
+
+Each difference reaches the fleet operations watch as a Splunk finding, where the shift lead and the Security Team's on-call analyst decide it. Nothing changes fleet equipment automatically. A drifted device is restored only in a maintenance window through Section 2, or its baseline changes there.
 
 **Network devices.** DISA STIGs harden the cloud hub's VM-Series firewalls, the data center hub's PA-Series pair, and the alternate site firewall. They also harden the ACI switches and APIC, and Infoblox NIOS. The STIG release for each device class, the management plane settings, and any deviation are held in `infra/network/device-baselines.yaml` and reviewed by hand in STIG Manager, since DISA publishes no SCAP benchmark for these products. Ground segment switches are hardened on the spares in Phase 2 and at each operating site from Phase 3. Management interfaces sit only on the out-of-band network and accept only CyberArk-brokered sessions. Administrators sign in over LDAPS against the domain controllers, Telnet, HTTP, and SNMP are off, and each device keeps only a console-only local account.
 
@@ -691,7 +696,7 @@ A check in the Validate infrastructure workflow tests all four. A Splunk detecti
 
 ## 11. Traffic Inspection Tuning
 
-*Traces to NE-2.11.1, NE-2.11.4, NE-3.2.2, NE-3.2.4, NE-3.2.5, and NE-3.8.2.*
+*Traces to NE-2.11.1, NE-2.11.4, NE-3.2.2, NE-3.2.4, NE-3.2.5, NE-3.8.1 to NE-3.8.4, and NE-3.9.1 to NE-3.9.3.*
 
 The template flags NE-2.11.4, NE-3.2.5, and NE-3.8.2 as reading like logs of tuning events. KESTREL states the standing rule for each here. Each tuning change is a merge request, so the GitLab history is the log.
 
@@ -706,6 +711,19 @@ The template flags NE-2.11.4, NE-3.2.5, and NE-3.8.2 as reading like logs of tun
 **On-premises sensors.** *Traces to NE-3.2.2.* Corelight sensors add detection where the hub firewalls do not see. The [sensor register](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/sensors.yaml) places one on a tap of the data center hub pair's fabric-facing links, and one on an ACI SPAN session of the mission endpoint groups, which the fabric joins without the hub. A third sits on a tap of the IT/OT DMZ, and a fourth on a SPAN session inside the alternate site's firewall pair. No sensor sits inline, since an inline failure on those links would cut mission traffic, and an inline sensor would have to fail open. Every data center and alternate site segment is watched by a sensor, except the out-of-band networks, whose management sessions the privileged access platform records. A check in the Validate infrastructure workflow fails when a segment is unwatched without a reason, a sensor sits inline and fails closed, or the sensors exceed their license. The SPAN sessions are set at build under a change record, like the fabric's other access policies.
 
 **Passive monitoring.** *Traces to DI-1.2.1, DI-1.2.2, and DI-1.2.4.* Nozomi Guardian sensors learn each ground segment zone's normal traffic, then alert on deviations. They never act on traffic. The [sensor register](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/ot-sensors.yaml) places one at each operating site on a SPAN session of every zone, plus one on the spares bench in Phase 2. Each listens on capture ports with no address, and Smart Polling, Guardian's active querying, is never licensed or enabled. Decoders built from the manufacturer's interface documents let the sensors parse the datalink frame headers, which stay in the clear, and the launch and recovery protocol. From these they read each device's identity, and its firmware where the traffic carries it. Each maintenance window that changes equipment ends with a re-profiling, which Fleet Operations and the Security Team approve. A re-profiling may not absorb a deviation the Security Team has not explained. A Splunk detection raises any configured ground segment zone whose sensor has sent nothing for an hour, so a silent sensor is not read as a quiet zone. It leaves out the reserved payload workstation zone, which no sensor watches yet.
+
+**Passive baseline profiling.** *Traces to NE-3.8.1 to NE-3.8.4.* Each site's normal traffic is profiled in two layers, under the [profile register](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/ot-profiles.yaml). First, each Guardian sensor learns the site's nodes, links, protocols, and function codes, and the process values its decoders read. Second, a weekly Splunk report profiles each conduit conversation's hourly sessions and bytes over 28 days from the ground segment firewall's logs. That gives the message rates and periodicity the sensors' learned objects do not record.
+
+- **The window.** A site stays in learning for at least 28 days. The window also stays open until it holds both shifts, a launch and a recovery, a maintenance window, and a 90-day credential rotation. Guardian's two-phase switching keeps it there until Fleet Operations and the Security Team switch it to protecting together.
+- **The tuning.** *Traces to NE-3.8.2.* The zones that command aircraft use Guardian's Strict approach, which holds each node to its own learned behavior. Site services use Adaptive, which judges deviations across the zone, since its peers change with every host that joins the site. Every zone keeps the HIGH security profile. A conversation is compared once it has 168 hours of history, and it alerts beyond four standard deviations of its hourly mean. One present in 95 percent of its hours alerts on a silent hour.
+- **The alerts.** Every deviation goes to the fleet operations watch, which the shift lead sees on the site's operations console while the Security Team's on-call analyst is paged. Each names the conversation, the process its zones carry, and whether the maintenance window was open. No alert drops a session, shuts a port, or isolates a device.
+- **Re-profiling.** A profile changes only from an approved change record, never from alert noise. The record under `infra/network/ot-reprofiles/` lists what the change was expected to add and what the sensors raised. Fleet Operations closes each expected alert as a change, so Guardian learns that object alone. A change too broad for that returns the zone to learning for at most 14 days. Anything the change record does not explain blocks the re-profiling until the Security Team settles it.
+
+A mute rule that silences a learned-behavior alert names one alert type between two hosts, its reason, its change record, and its review date. A process alert is never muted in a zone that commands aircraft. No mute rule is in place. The rate profile leaves out every hour of a conversation that drew a finding not closed as explained, so a deviation enters it only once someone explains it. A [check](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/check_ot_profiles.py) holds the register to the zone model, the sensors, the report, the detections, and the re-profiling records.
+
+**PNT integrity monitoring.** *Traces to NE-3.9.1 to NE-3.9.3.* Each aircraft's GNSS signal and solution quality is profiled and checked for spoofing and jamming, under the [PNT register](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/pnt.yaml). The receiver reports its satellite count, dilution of precision, carrier-to-noise level and spread, gain control level, and any jump in position, velocity, or clock. A nightly report keeps each aircraft's percentiles over 30 days of flight. Each record is held to its aircraft's profile with the register's margins, or to the register's defaults until 20 flight hours have formed a profile.
+
+The navigation system also reports how far its GNSS solution sits from its inertial solution, beside the bound its own error model predicts. Divergence beyond that bound is an indicator, so KESTREL reads the tolerance rather than deriving it. Each station compares its GNSS time with the site's SyncServer within 1 ms, and with the data center's within 5 ms while the conduit is up. The station alarms on its console first. The Splunk detections carry the metric and its value to the fleet operations watch within two minutes. Nothing commands a receiver, an antenna, or a navigation system. The aircraft's degraded-navigation mode is entered only by its own navigation filter. Fleet Operations validates every indicator and that mode on the bench before the first site flies under this monitoring, injecting interference by cable inside a shielded enclosure. A [check](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/check_pnt.py) holds the register to the detections, the profile report, and the time register.
 
 **OT telemetry.** *Traces to DE-2.8.1 to DE-2.8.3.* Ground segment records reach Splunk on one common schema, which the [OT telemetry register](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/ot-telemetry.yaml) defines. The sensors report to the Central Management Console in the IT/OT DMZ, which the Nozomi add-on polls, so collection never places traffic on a site's network. The stations and site appliances send their own audit logs to the DMZ's relays, where a [translator](https://github.com/jessestarkey/Kestrel/blob/main/infra/network/ot_normalize.py) maps each line onto the schema. Each record names its device from the OT device register by host name or hardware address, never by address alone. A line the translator cannot read is still forwarded as an unknown event with its hash. The datalink command and telemetry payloads are encrypted, so the sensors decode only their frame headers. Those payloads are recorded here as undecodable and are not counted as coverage. The payload processing workstation's legacy log has a translator built and tested now, and it is deployed only if the AO re-dates CCSD tailoring action 3.
 
@@ -1009,7 +1027,7 @@ Each item below is living data that a system loads or checks, kept where its too
 
 **Circulated To:** the Platform Team, IT Operations, Fleet Operations, the Security Team, every team lead, and the CSSP.
 
-**Approval Date:** 2029-04-05.
+**Approval Date:** 2029-05-22.
 
 **Stored In:** KESTREL's Confluence, in the governance space, which only KESTREL's staff and the CSSP can read. The page's version history is the record of each revision.
 
