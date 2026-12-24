@@ -13,8 +13,8 @@ This plan consolidates KESTREL's identity assurance levels, authentication and s
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| AMP Version | 2.21 |
-| Date | 2029-05-22 |
+| AMP Version | 2.22 |
+| Date | 2029-06-22 |
 | Prepared By | KESTREL ISSM, with the Platform Team's Tier 0 administrators and IT Operations |
 | Approved By | Configuration Control Board, chaired by the chief engineer |
 | Source SADD Version | 0.4 |
@@ -64,6 +64,7 @@ This plan consolidates KESTREL's identity assurance levels, authentication and s
 | 2.19 | 2029-02-17 | KESTREL ISSM | Added the WidePoint ORC ECA 9 issuing authority to the Appendix's approved external certificate authorities, as ECA 8's successor |
 | 2.20 | 2029-04-05 | KESTREL ISSM | Added physical access removal and reconciliation to Section 4, and the badge correlation rules to Section 7 |
 | 2.21 | 2029-05-22 | KESTREL ISSM | Added AI agent registration and the non-person entity inventory to Section 4, agent session suspension to Section 7, and OT maintenance windows to Section 10 |
+| 2.22 | 2029-06-22 | KESTREL ISSM | Added SaaS discovery and posture management to Section 12 |
 
 ---
 
@@ -494,6 +495,8 @@ A request beyond the ISSM's limits is refused. A request no one decides within o
 **Monitoring.** PSM records every vendor session, and an ISSO may watch any session live from the PVWA and end it. Splunk raises a finding for four conditions: a vendor sign-in outside the vendor desktop, a vendor session without an approval, a vendor session longer than its approved window, and an ended vendor account enabled again.
 
 **Third-party applications.** No user, group owner, or team owner may consent to an application, so only an administrator grants one access to KESTREL's identities or data. A user who needs an application asks through Entra ID's admin consent workflow. The Tier 0 identity administrators review each request against the application's intake, and a request no one decides expires after 14 days. The only SaaS service admitted is KESTREL's own Microsoft 365 DoD tenant, and every application KESTREL registers itself sits in the single sign-on register. No application may add a password, and application passwords and certificates last at most 180 and 365 days. Splunk raises a finding for every consent, which the Security Team confirms against intake. [`tenant-baseline.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/identity/tenant-baseline.yaml) holds these settings.
+
+**SaaS discovery and posture.** *Traces to ID-1.6.2.* Defender for Cloud Apps in the Microsoft 365 DoD tenant finds every cloud application KESTREL reaches. Each day a Splunk export of each egress firewall's outbound traffic is uploaded through the Cloud Discovery API, under a Security Team managed identity holding only the discovery permission. The sanctioned list is the shared rule base's outside destinations, so an application found outside it means an allow rule is wider than its flow. Splunk raises a finding for it, and the Platform Team narrows the rule through a CMP change. Every admitted SaaS service is connected for posture management before it holds KESTREL data. The Microsoft 365 DoD tenant's recommendations come through Secure Score, since Microsoft Security Exposure Management is unavailable in the government clouds. The Tier 0 administrators triage each recommendation within 30 days, and remediate it in the tenant baseline or take it to risk acceptance. [`casb.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/casb/casb.yaml) holds the design, and a check ties it to the rule base and the tenant baseline.
 
 **Ending an engagement.** An engagement ends when its case closes, its approved window ends, or its account expires, whichever comes first, without anyone having to remember. The service desk runs the [end-of-engagement playbook](https://github.com/jessestarkey/Kestrel/blob/main/infra/ansible/end-vendor-engagement.yml) when a case closes, and Ansible Automation Platform runs it every hour as a backstop. For each ended engagement, the playbook disables the account and removes its vendor groups in Active Directory. It also removes the vendor access package assignment, revokes the account's Entra ID sessions and refresh tokens, and ends its live PSM sessions. A returning engineer gets a new request and a new account, never a re-enabled one.
 

@@ -17,8 +17,8 @@ This plan governs how KESTREL responds to an adversary, from declaring an incide
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| IRP Version | 1.13 |
-| Date | 2029-04-05 |
+| IRP Version | 1.14 |
+| Date | 2029-06-22 |
 | Prepared By | KESTREL ISSM, with Fleet Operations, the ML Team, the CSSP, the PSO, and program counsel |
 | Approved By | Configuration Control Board, chaired by the chief engineer, for the interim IRP |
 | Source SADD Version | 1.0 |
@@ -45,6 +45,7 @@ This plan governs how KESTREL responds to an adversary, from declaring an incide
 | 1.11 | 2028-12-31 | KESTREL ISSM | Added account containment, eradication, and the return to service to Section 5 |
 | 1.12 | 2029-02-17 | KESTREL ISSM | Added the criticality feed to Section 2, automated evidence collection to Section 4, and network isolation to Section 5 |
 | 1.13 | 2029-04-05 | KESTREL ISSM | Added insider threat cases to Section 2, sharing during an active incident to Section 3, and the functional exercise to Section 7 |
+| 1.14 | 2029-06-22 | KESTREL ISSM | Added the review of patterns across incidents and exercises to Section 7 |
 
 **Handling.** This plan would help an adversary who obtained it, since it names who acts, how fast, and through which channels. It is marked CUI and kept in a restricted space in KESTREL's Confluence, readable only by the circulation list under Approval and editable only by the ISSM and the ISSOs. Printed copies are not made. Confluence's audit log records every view and change, and a copy exported for the CSSP travels only over the encrypted channel in its service agreement.
 
@@ -418,7 +419,7 @@ No spill report travels over a KESTREL system or the Microsoft 365 DoD tenant, s
 
 ## 7. Response Performance Metrics and Continuous Improvement
 
-*Traces to RS-1.3.1 to RS-1.3.3, RS-2.5.4, RS-3.7.1, and RS-3.7.2.*
+*Traces to RS-1.3.1 to RS-1.3.3, RS-2.5.4, and RS-3.7.1 to RS-3.7.3.*
 
 A response metrics dashboard in Splunk Enterprise Security tracks the measures below. The ISSM reports them in the monthly continuous monitoring report.
 
@@ -439,6 +440,8 @@ A response metrics dashboard in Splunk Enterprise Security tracks the measures b
 **The functional exercise.** *Traces to RS-1.3.2.* Once a year the responders run a seeded scenario with the real tools, namely Splunk Enterprise Security, Splunk SOAR, Jira Service Management, the paging service, Defender XDR, and Veeam. It runs in the exercise environment the training modules use, never in production, and its SOAR containers carry the exercise label, so pages reach only the participants. A functional exercise finds what a tabletop cannot, such as a lapsed permission, a changed console, or a paging step that fails silently. The CSSP and the owners of the plans an incident runs alongside take part, namely the Contingency Plan's recovery coordinator and restore team, the authority to activate the alternate site, and the fleet operations authority. The scenario must cross four handoffs. First, the incident lead runs the clean-state gate before any restore. Second, the ISSM drafts the AO report from what `reporting.py` lists. Third, a responder opens a CSSP assistance request. Fourth, the fleet operations authority decides station-only operation on the simulator, since the fleet joins in no other way. The [exercise program](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/exercises.yaml) holds the scenario and each cycle, and every finding enters the improvement register below.
 
 **Tracking what reviews and exercises find.** *Traces to RS-1.3.3 and RS-3.7.2.* Every finding from a review or an exercise becomes an item in the [improvement register](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/improvements.yaml). Each item names the runbook, IRP section, detection, plan, or design it changes, with an owning team and a due date. It is also a Jira issue on that team's own backlog, so the fix is planned with the team's other work. A design finding is owned by the PMO ISSE. The security operations dashboard reports open and overdue items, the oldest item's age, and the closure rate over 90 days, separately for exercises and incidents. The ISSM reports the same measures in the monthly continuous monitoring report, so successive exercises show whether response is improving.
+
+**Patterns across incidents.** *Traces to RS-3.7.3.* Every six months, the compliance review assistant reads the closed incidents, the held exercises, and the improvement register together, and names each cause, gap, or delay that recurs. It runs as the alert triage assistant's incident-patterns task, through the AI gateway. A pattern must quote at least two different incidents or exercises, so a single event never reads as a trend. The next lessons-learned review, led by its incident lead, accepts or rejects each pattern within 60 days. An accepted pattern becomes an improvement item that names it, owned and tracked like any other. The patterns and decisions are filed in [`patterns.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/patterns.yaml), and a [check](https://github.com/jessestarkey/Kestrel/blob/main/infra/response/patterns.py) fails an improvement item that names a pattern nobody accepted.
 
 ---
 

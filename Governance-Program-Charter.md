@@ -13,8 +13,8 @@ This charter sets out how KESTREL is governed. It covers KESTREL's policies, its
 | Field | Value |
 |---|---|
 | Program / System Name | KESTREL |
-| Charter Version | 0.9 |
-| Date | 2029-02-17 |
+| Charter Version | 0.10 |
+| Date | 2029-06-22 |
 | Prepared By | PMO ISSE, with the ISSM, the program manager, and the chief engineer |
 | Approved By | Each section's own authority, as listed under Approval |
 | Source SADD Version | 0.5 |
@@ -34,6 +34,7 @@ This charter sets out how KESTREL is governed. It covers KESTREL's policies, its
 | 0.7 | 2028-10-18 | PMO ISSE | Approved Section 3, the steering committee, with its membership, decision authority, decision log, and posture dashboard |
 | 0.8 | 2028-12-31 | PMO ISSE | Added the privacy officer appointment to Section 2, the zero trust assessment and roadmap to Section 6, and steering committee meeting SC-2028-05 with decisions GOV-2028-017 and GOV-2028-018 to Section 3 |
 | 0.9 | 2029-02-17 | PMO ISSE | Added the policy as code index to Section 1 and exception trend reporting to Section 5 |
+| 0.10 | 2029-06-22 | PMO ISSE | Added the policy-to-control gap analysis to Section 1 |
 
 ---
 
@@ -45,7 +46,7 @@ This charter is the single reference for KESTREL's governance leadership. It bin
 
 ## 1. Purpose, Scope, and Policy Framework
 
-*Traces to GV-1.1.1, GV-1.1.2, GV-1.1.3, GV-2.1.1, GV-2.1.2, GV-2.1.3, GV-2.1.4, and GV-2.1.5.*
+*Traces to GV-1.1.1, GV-1.1.2, GV-1.1.3, GV-2.1.1, GV-2.1.2, GV-2.1.3, GV-2.1.4, GV-2.1.5, and GV-2.1.6.*
 
 **NIST Control Mapping:** PM-1 (partial).
 
@@ -97,6 +98,8 @@ This charter is the single reference for KESTREL's governance leadership. It bin
 **Publication.** An approved document is published in Confluence, whose page history is its version control. Every population the document binds reads it through a KESTREL account. Only the document's owner and the ISSM may publish a page, under the space's page restrictions. A generated page, such as the System Security Policy, is published only by the pipeline's service account from the reviewed main branch, over transfer path T10. Every page carries its version, date, and approving authority in its Document Control table, and a version history whose last row matches them. No path carries documents into the ground segment, so its stations hold printed copies of the documents that bind them. Each copy shows its version and date, and Fleet Operations' operations lead replaces it within 5 business days of a new version.
 
 **Retirement.** A new version names the version it supersedes in its version history. The superseded version leaves Confluence's working space the day the new one is published, and is archived read-only for 6 years. A document retired with no successor names the document, decision, or change that ends the need for it. Either way, the authority that approves the tier approves the retirement, and every population the document binds is told. Fleet Operations' operations lead collects and destroys the ground segment's printed copies within 5 business days. Policies a machine can enforce are also written as code in GitLab, such as the admission and OPA policies. The code cites the document it enforces, and changes or is removed in the same merge request as that document. The policy framework register lists every retired document with its last version, date, and successor or reason.
+
+**Policy-to-control gap analysis.** *Traces to GV-2.1.6.* Once a year, and after any retailoring of the control set, the compliance review assistant compares each document in the policy map with the controls it carries. It runs as the alert triage assistant's policy-gap task, through the AI gateway. For the policy and each standard, it reads every section beside the NIST catalog text of each control the document carries. It names each control part a section addresses, with a quoted passage. A script, not the model, lists each part no verified passage addresses as a gap. The document's owner and the ISSM accept or reject each gap within 60 days, and an accepted gap is closed by a revision to the document under the review procedure above. The results are filed in [`gap-analysis.yaml`](https://github.com/jessestarkey/Kestrel/blob/main/tools/policy/gap-analysis.yaml), and a [check](https://github.com/jessestarkey/Kestrel/blob/main/tools/policy/gap.py) holds every decision to its owner.
 
 **Policy as code.** *Traces to GV-2.1.5.* A statement a system can evaluate is written as code that its enforcement point reads directly, rather than as prose an engineer transcribes. Such a statement names a checkable value, such as a permitted region, a required tag, a minimum TLS version, or an admission rule. The [policy as code index](https://github.com/jessestarkey/Kestrel/blob/main/tools/policy/as-code.yaml) (`tools/policy/as-code.yaml`) lists each one with the standard and section that state it, the values a machine checks, and the Azure Policy, OPA, and Gatekeeper files that enforce it. A [check](https://github.com/jessestarkey/Kestrel/blob/main/tools/policy/check_as_code.py) fails when a policy file enforces no indexed statement, when a statement's phrase leaves its section, or when a value it names no longer appears in the code. Each policy file also cites the activity it implements, so an assessor can follow a rule from the standard to the code and back. The index excludes fielded controllers, since no policy engine runs on a station or an aircraft. Their machine-enforceable rules are the IEC 62443 conduit rules in the CMP's Section 8.
 
@@ -357,7 +360,7 @@ The assessment of 2028-12-30 rated 45 capabilities across the seven pillars. 40 
 | GOV-2029-027 | Decision | The 2029-03 decision log review found 116 board conditions due by 2029-03-31 still open, most of them Platform Team live confirmations | The 2029-03 decision log review | Dana Whitfield, program manager | 2029-03-27 | Closed at SC-2029-04 |
 | GOV-2029-028 | Decision | Eleven of POAM-2028-005's eighteen Confluence findings missed 2029-04-13, and its completion moved to 2029-06-30 | RISK-2028-004 | Dana Whitfield, program manager | 2029-04-26 | Closed at SC-2029-05 |
 
-Meetings held: SC-2028-01 (2028-10-06), SC-2028-02 (2028-10-30), SC-2028-03 (2028-11-14), SC-2028-04 (2028-11-29), SC-2028-05 (2028-12-14), SC-2029-01 (2029-01-29), SC-2029-02 (2029-02-16), SC-2029-03 (2029-02-26), SC-2029-04 (2029-03-27), SC-2029-05 (2029-04-26).
+Meetings held: SC-2028-01 (2028-10-06), SC-2028-02 (2028-10-30), SC-2028-03 (2028-11-14), SC-2028-04 (2028-11-29), SC-2028-05 (2028-12-14), SC-2029-01 (2029-01-29), SC-2029-02 (2029-02-16), SC-2029-03 (2029-02-26), SC-2029-04 (2029-03-27), SC-2029-05 (2029-04-26), SC-2029-06 (2029-05-29).
 <!-- steering-items:end -->
 
 **Security Program Metrics/Posture Dashboard** *(GV-1.4.4)*: The [leadership posture dashboard](https://github.com/jessestarkey/Kestrel/blob/main/infra/splunk/dashboards/leadership-posture.yaml) in Splunk. It reads the risk register, the POA&M, the compliance status store, the AI/ML Governance Posture Report's measures, the detection queue, and this log, and recomputes none of them.
